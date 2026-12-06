@@ -91,25 +91,38 @@ test("the gift exchange: sign up, draw after Saturday, write, open on Monday 08:
   // Sunday: sign-up closed, the first call draws everyone else.
   site.now = MONDAY_10 + 6 * DAY;
   assert.equal(await refusal(call("giftSignup", "m-mod", profiles.mod)), "signup_closed");
-  // Pins close with sign-up.
-  assert.equal(
-    await refusal(site.mutate("events:giftPin", { profile_id: profiles.bob, recipient_id: profiles.carol }, as("m-mod"))),
-    "pin_closed",
-  );
   await site.mutate("events:settle", {}, as("m-bob"));
   assert.equal("recipient" in (await status("m-alice", profiles.alice)).gift, false);
-  const week = await site.query("events:admin", {}, as("m-mod"));
-  const to = Object.fromEntries(week.entries.map((e) => [e.giver.username, e.recipient?.username]));
+  const pairs = async () => {
+    const week = await site.query("events:admin", {}, as("m-mod"));
+    const to = Object.fromEntries(week.entries.map((e) => [e.giver.username, e.recipient?.username]));
+    assert.deepEqual(Object.values(to).sort(), ["alice", "bob", "carol", "dave"]);
+    for (const [giver, recipient] of Object.entries(to)) assert.notEqual(giver, recipient);
+    return { to, pinned: week.entries.filter((e) => e.pinned).map((e) => e.giver.username).sort() };
+  };
+  let { to, pinned } = await pairs();
   assert.equal(to.alice, "dave");
-  assert.deepEqual(Object.values(to).sort(), ["alice", "bob", "carol", "dave"]);
-  for (const [giver, recipient] of Object.entries(to)) assert.notEqual(giver, recipient);
-  assert.equal(week.entries.find((e) => e.giver.username === "alice").pinned, true);
+  assert.deepEqual(pinned, ["alice"]);
+
+  // Pins stay open until the gifts close: on Sunday the staff still pin
+  // bob to whoever he was not drawn for, and the pairs trade places.
+  const wanted = to.bob === "alice" ? "carol" : "alice";
+  await site.mutate("events:giftPin", { profile_id: profiles.bob, recipient_id: profiles[wanted] }, as("m-mod"));
+  ({ to, pinned } = await pairs());
+  assert.deepEqual([to.alice, to.bob, pinned], ["dave", wanted, ["alice", "bob"]]);
+  // Settling again does not draw over it.
+  await site.mutate("events:settle", {}, as("m-bob"));
+  assert.equal((await pairs()).to.bob, wanted);
 
   for (const name of ["bob", "carol"])
     await call("giftSave", `m-${name}`, profiles[name], { content: `${name}의 선물` });
-  // Sunday 23:30: closed. Dave sent nothing.
+  // Sunday 23:30: closed, and so are the pins. Dave sent nothing.
   site.now = MONDAY_10 + 6 * DAY + 13.5 * HOUR;
   assert.equal(await refusal(call("giftSave", "m-dave", profiles.dave, { content: "늦음" })), "gifts_closed");
+  assert.equal(
+    await refusal(site.mutate("events:giftPin", { profile_id: profiles.carol, recipient_id: profiles.bob }, as("m-mod"))),
+    "pin_closed",
+  );
 
   // The next Monday 07:59: not open yet, nobody paid. 08:00: open and paid.
   site.now = MONDAY_10 + 7 * DAY - 2 * HOUR - 60_000;
@@ -129,6 +142,33 @@ test("the gift exchange: sign up, draw after Saturday, write, open on Monday 08:
   // A new week's sign-up is open.
   const next = await status("m-alice", profiles.alice);
   assert.deepEqual([next.gift.week, next.gift.phase, next.gift.signed_up], ["2026-11-23", "signup", false]);
+});
+
+test("a pin after the draw trades places, even with the one it would leave giving to themselves", async () => {
+  const { site, profiles, call } = await setup(["alice", "bob", "carol", "dave"]);
+  for (const name of ["alice", "bob", "carol", "dave"])
+    await call("giftSignup", `m-${name}`, profiles[name]);
+  site.now = MONDAY_10 + 6 * DAY + 10 * HOUR;
+  await site.mutate("events:settle", {}, as("m-bob"));
+  // Drawn as a ring: alice → bob → carol → dave → alice.
+  const ring = { alice: "bob", bob: "carol", carol: "dave", dave: "alice" };
+  for (const [giver, recipient] of Object.entries(ring))
+    site.run("UPDATE gift_entries SET recipient_id = ? WHERE profile_id = ?", profiles[recipient], profiles[giver]);
+  const pairs = async () => {
+    const week = await site.query("events:admin", {}, as("m-mod"));
+    return Object.fromEntries(week.entries.map((e) => [e.giver.username, e.recipient?.username]));
+  };
+  // Alice → carol: bob, who gave to carol, would take alice's old bob.
+  await site.mutate("events:giftPin", { profile_id: profiles.alice, recipient_id: profiles.carol }, as("m-mod"));
+  const to = await pairs();
+  assert.equal(to.alice, "carol");
+  assert.deepEqual(Object.values(to).sort(), ["alice", "bob", "carol", "dave"]);
+  for (const [giver, recipient] of Object.entries(to)) assert.notEqual(giver, recipient);
+  // Unpinned after the draw, alice keeps giving to carol.
+  await site.mutate("events:giftPin", { profile_id: profiles.alice, recipient_id: null }, as("m-mod"));
+  const week = await site.query("events:admin", {}, as("m-mod"));
+  const alice = week.entries.find((e) => e.giver.username === "alice");
+  assert.deepEqual([alice.recipient.username, alice.pinned], ["carol", false]);
 });
 
 test("the staff see every gift; members see only their own and what they were given", async () => {

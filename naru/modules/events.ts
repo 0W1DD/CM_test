@@ -2,8 +2,8 @@
 // (UTC+9): a check-in is open from midnight to noon, once a day per
 // profile, for a coin. A week of the exchange runs from Monday: members sign
 // up until Saturday ends, write their gift until Sunday 23:30, are given
-// someone to give to (at random once sign-up closes, unless the staff pinned
-// it before then; senders are never shown who), and open what they were
+// someone to give to (at random once sign-up closes; the staff may pin it
+// until the gifts close; senders are never shown who), and open what they were
 // given the next Monday at 08:00, seeing who sent it, when every sender is
 // paid. There is no scheduler, so drawing and paying happen in
 // settleGifts, which the events mutations run first (as posts' publishDue).
