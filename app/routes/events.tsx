@@ -451,8 +451,9 @@ export default function EventsPage() {
                   {kstTime(gift.gifts_close)})
                 </li>
                 <li>
-                  수신인을 정하고 싶을 경우 신청 마감 전까지 운영진에게 개인
-                  메시지를 보냅니다. 선착순으로 배정됩니다.
+                  수신인을 정하고 싶을 경우 선물 마감(
+                  {kstTime(gift.gifts_close)}) 전까지 운영진에게 개인 메시지를
+                  보냅니다. 선착순으로 배정됩니다.
                 </li>
               </ol>
               <p className="text-muted-foreground">

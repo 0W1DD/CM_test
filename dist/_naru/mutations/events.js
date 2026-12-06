@@ -115,16 +115,23 @@ export async function giftSave(ctx, args) {
     return { week };
 }
 /**
- * Pins who a participant gives to (the staff, until sign-up closes), or
- * unpins it when `recipient_id` is null. The draw at sign-up's close keeps
- * the pinned pairs and draws everyone else; nobody sees a pair until then.
+ * Pins who a participant gives to (the staff, until the gifts close on
+ * Sunday 23:30), or unpins it when `recipient_id` is null. Before sign-up
+ * closes, the draw then keeps the pinned pairs and draws everyone else.
+ * After the draw, a pin trades places: whoever was drawn to give to the
+ * pinned recipient takes the giver's old one, so everyone still gives once
+ * and is given once; unpinning keeps the pair as it is. Senders never see
+ * who they give to, so a trade shows to no one but the staff.
  */
 export async function giftPin(ctx, args) {
     await requireStaff(ctx);
+    await settleGifts(ctx);
     const a = argsOf(args);
     const week = typeof a.week === "string" ? a.week : weekOf(ctx.now);
-    if (ctx.now >= weekTimes(week).signupEnds)
-        invalid(ctx, "신청이 마감되어 받는 사람을 지정할 수 없습니다.", "pin_closed");
+    const times = weekTimes(week);
+    if (ctx.now >= times.giftsClose)
+        invalid(ctx, "선물 마감이 지나 받는 사람을 지정할 수 없습니다.", "pin_closed");
+    const drawn = ctx.now >= times.signupEnds;
     const giver = id(ctx, a.profile_id, "profile_id");
     const recipient = a.recipient_id === null || a.recipient_id === undefined
         ? null
@@ -132,9 +139,10 @@ export async function giftPin(ctx, args) {
     if (recipient === giver)
         invalid(ctx, "자기 자신에게는 보낼 수 없습니다.", "self_gift");
     const { rows } = await ctx.sql `
-    SELECT profile_id, pinned FROM gift_entries
+    SELECT profile_id, pinned, recipient_id FROM gift_entries
     WHERE week = ${week} AND profile_id IN (SELECT value FROM json_each(${list(recipient ? [giver, recipient] : [giver])}))`;
-    if (!rows.some((row) => row.profile_id === giver))
+    const own = rows.find((row) => row.profile_id === giver);
+    if (!own)
         notFound(ctx, "신청하지 않은 프로필입니다.");
     if (recipient && !rows.some((row) => row.profile_id === recipient))
         invalid(ctx, "받는 사람도 이번 주 신청자여야 합니다.", "recipient_not_signed_up");
@@ -145,12 +153,55 @@ export async function giftPin(ctx, args) {
         AND profile_id != ${giver}`;
         if (holders.length)
             invalid(ctx, "이미 다른 사람이 지정된 받는 사람입니다.", "recipient_taken");
+    }
+    const give = (from, to) => ctx.sql `
+    UPDATE gift_entries SET recipient_id = ${to}, updated_at = ${ctx.now}
+    WHERE week = ${week} AND profile_id = ${from}`;
+    if (!drawn) {
+        // Before the draw only pinned pairs have recipients.
+        if (recipient)
+            await ctx.sql `
+        UPDATE gift_entries SET recipient_id = NULL, updated_at = ${ctx.now}
+        WHERE week = ${week} AND recipient_id = ${recipient} AND profile_id != ${giver}`;
         await ctx.sql `
-      UPDATE gift_entries SET recipient_id = NULL, updated_at = ${ctx.now}
+      UPDATE gift_entries SET recipient_id = ${recipient}, pinned = ${recipient ? 1 : 0},
+        updated_at = ${ctx.now}
+      WHERE week = ${week} AND profile_id = ${giver}`;
+        return { week };
+    }
+    // After the draw: unpinning keeps the drawn pair.
+    if (!recipient) {
+        await ctx.sql `
+      UPDATE gift_entries SET pinned = 0, updated_at = ${ctx.now}
+      WHERE week = ${week} AND profile_id = ${giver}`;
+        return { week };
+    }
+    const old = own.recipient_id;
+    if (old !== recipient) {
+        const { rows: holding } = await ctx.sql `
+      SELECT profile_id FROM gift_entries
       WHERE week = ${week} AND recipient_id = ${recipient} AND profile_id != ${giver}`;
+        const holder = holding[0]?.profile_id;
+        if (holder && holder === old) {
+            // The holder would give to themselves: they take another drawn
+            // pair's recipient, and that giver takes them.
+            const { rows: others } = await ctx.sql `
+        SELECT profile_id, recipient_id FROM gift_entries
+        WHERE week = ${week} AND pinned = 0 AND recipient_id IS NOT NULL
+          AND recipient_id != ${holder}
+          AND profile_id NOT IN (${giver}, ${holder})
+        ORDER BY created_at LIMIT 1`;
+            const other = others[0];
+            if (!other)
+                invalid(ctx, "바꿀 수 있는 짝이 없어 받는 사람을 지정할 수 없습니다.", "no_swap");
+            await give(holder, other.recipient_id);
+            await give(other.profile_id, holder);
+        }
+        else if (holder)
+            await give(holder, old);
     }
     await ctx.sql `
-    UPDATE gift_entries SET recipient_id = ${recipient}, pinned = ${recipient ? 1 : 0},
+    UPDATE gift_entries SET recipient_id = ${recipient}, pinned = 1,
       updated_at = ${ctx.now}
     WHERE week = ${week} AND profile_id = ${giver}`;
     return { week };

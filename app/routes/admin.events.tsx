@@ -79,8 +79,10 @@ function GiftExchangeAdmin() {
 
   if (isLoading || !data)
     return <LoadingState message="불러오는 중..." asCard={false} />;
-  // Pairs are pinned until sign-up closes; then the draw makes them final.
-  const closed = Date.now() >= Date.parse(data.signup_ends);
+  // Pairs may be pinned until the gifts close (Sunday 23:30); a pin after
+  // the draw trades places with the drawn pairs.
+  const closed = Date.now() >= Date.parse(data.gifts_close);
+  const drawn = Date.now() >= Date.parse(data.signup_ends);
   const participants = data.entries.flatMap((e) => (e.giver ? [e.giver] : []));
 
   return (
@@ -108,10 +110,12 @@ function GiftExchangeAdmin() {
         </p>
         <p>
           {closed
-            ? data.assigned_at
-              ? `배정 완료 (${formatDateTime(data.assigned_at)}) · 지정 잠김`
-              : "신청 마감 · 첫 접속 때 자동 배정됩니다"
-            : "신청 마감 전: 찌름 요청은 지금 지정하세요. 마감 때 나머지가 랜덤 배정됩니다. 받는 사람은 보내는 사람에게 공개되지 않습니다."}
+            ? "선물 마감 · 지정 잠김"
+            : drawn
+              ? data.assigned_at
+                ? `배정 완료 (${formatDateTime(data.assigned_at)}) · 선물 마감 전까지 지정할 수 있습니다. 지정하면 랜덤 짝과 자리가 바뀝니다.`
+                : "신청 마감 · 첫 접속 때 자동 배정됩니다"
+              : "신청 마감 전: 찌름 요청을 지정하세요. 마감 때 나머지가 랜덤 배정됩니다. 받는 사람은 보내는 사람에게 공개되지 않습니다."}
           {data.paid_at && ` · 코인 지급됨 (${formatDateTime(data.paid_at)})`}
         </p>
         <p>
@@ -190,9 +194,11 @@ function GiftExchangeAdmin() {
         </ul>
       )}
       <p className="text-xs text-muted-foreground">
-        신청 마감 전까지 받는 사람을 고르면 그 짝은 지정(📌)되어 랜덤 배정에서
-        빠집니다. "(랜덤)"을 고르면 지정이 풀립니다. 받는 사람은 보내는 사람에게
-        보이지 않습니다.
+        선물 마감(일요일 밤 11시 반) 전까지 받는 사람을 고르면 그 짝은
+        지정(📌)됩니다. 신청 마감 전에 고르면 랜덤 배정에서 빠지고, 배정 뒤에
+        고르면 그 사람을 받기로 했던 사람과 자리가 바뀌어 모두 한 번씩 주고받게
+        됩니다. "(랜덤)"을 고르면 지정이 풀립니다(배정 뒤에는 짝은 그대로). 받는
+        사람은 보내는 사람에게 보이지 않습니다.
       </p>
     </div>
   );
