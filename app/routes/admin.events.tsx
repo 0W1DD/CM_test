@@ -151,13 +151,14 @@ function GiftExchangeAdmin() {
                     className="border border-border bg-background px-2 h-8 text-sm"
                   >
                     <option value="">(랜덤)</option>
-                    {participants
-                      .filter((p) => p.id !== giverId)
-                      .map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} (@{p.username})
-                        </option>
-                      ))}
+                    {/* The staff may pin someone to themselves; the draw never does. */}
+                    {participants.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.id === giverId
+                          ? `${p.name} (본인에게)`
+                          : `${p.name} (@${p.username})`}
+                      </option>
+                    ))}
                   </select>
                   {entry.pinned && (
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
@@ -197,8 +198,9 @@ function GiftExchangeAdmin() {
         선물 마감(일요일 밤 11시 반) 전까지 받는 사람을 고르면 그 짝은
         지정(📌)됩니다. 신청 마감 전에 고르면 랜덤 배정에서 빠지고, 배정 뒤에
         고르면 그 사람을 받기로 했던 사람과 자리가 바뀌어 모두 한 번씩 주고받게
-        됩니다. "(랜덤)"을 고르면 지정이 풀립니다(배정 뒤에는 짝은 그대로). 받는
-        사람은 보내는 사람에게 보이지 않습니다.
+        됩니다. "(랜덤)"을 고르면 지정이 풀립니다(배정 뒤에는 짝은 그대로).
+        "(본인에게)"를 고르면 자기 선물을 자기가 받습니다. 랜덤 배정은 본인을
+        고르지 않습니다. 받는 사람은 보내는 사람에게 보이지 않습니다.
       </p>
     </div>
   );

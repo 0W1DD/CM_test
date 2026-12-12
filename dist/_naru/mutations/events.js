@@ -121,7 +121,8 @@ export async function giftSave(ctx, args) {
  * After the draw, a pin trades places: whoever was drawn to give to the
  * pinned recipient takes the giver's old one, so everyone still gives once
  * and is given once; unpinning keeps the pair as it is. Senders never see
- * who they give to, so a trade shows to no one but the staff.
+ * who they give to, so a trade shows to no one but the staff. The staff
+ * may pin a participant to themselves; the draw never does.
  */
 export async function giftPin(ctx, args) {
     await requireStaff(ctx);
@@ -136,8 +137,6 @@ export async function giftPin(ctx, args) {
     const recipient = a.recipient_id === null || a.recipient_id === undefined
         ? null
         : id(ctx, a.recipient_id, "recipient_id");
-    if (recipient === giver)
-        invalid(ctx, "자기 자신에게는 보낼 수 없습니다.", "self_gift");
     const { rows } = await ctx.sql `
     SELECT profile_id, pinned, recipient_id FROM gift_entries
     WHERE week = ${week} AND profile_id IN (SELECT value FROM json_each(${list(recipient ? [giver, recipient] : [giver])}))`;
