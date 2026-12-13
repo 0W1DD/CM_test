@@ -433,9 +433,12 @@ export async function postDailyWeather(ctx) {
         nine < settings.starts_at ||
         ctx.now > settings.ends_at)
         return;
-    // Following on from the last day posted (yesterday, unless days went by).
+    // Every posts mutation runs this: once today's is up, stop at one read.
+    // Else follow on from the last day posted (yesterday, unless days went by).
     const { rows: last } = await ctx.sql `
-    SELECT data FROM weather_days WHERE day < ${day} ORDER BY day DESC LIMIT 1`;
+    SELECT day, data FROM weather_days WHERE day <= ${day} ORDER BY day DESC LIMIT 1`;
+    if (last[0]?.day === day)
+        return;
     const previous = last[0] ? JSON.parse(last[0].data) : null;
     const f = forecast(previous);
     // Claim the day first: a call alongside this one posts nothing.
