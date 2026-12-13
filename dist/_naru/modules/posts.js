@@ -14,6 +14,7 @@ import { settingsOf } from "./community.js";
 import { denied, invalid, list, msOf, notFound, uuidv7, } from "./core.js";
 import { ownImages } from "./images.js";
 import { VISIBLE } from "./post-data.js";
+import { postDailyWeather } from "./weather.js";
 const ellipsis = (text, max) => text.length > max ? `${text.slice(0, max)}...` : text;
 /** The use log, opened from a use notification. */
 export const usesPath = "/uses";
@@ -197,10 +198,11 @@ export async function answerCommand(ctx, trigger) {
 }
 /**
  * Publishes scheduled posts whose time has come (a few a call; reads already
- * show them), sending their mentions and command replies. Every posts
- * mutation runs it first.
+ * show them), sending their mentions and command replies, and today's
+ * weather once 09:00 has come. Every posts mutation runs it first.
  */
 export async function publishDue(ctx) {
+    await postDailyWeather(ctx);
     const { rows } = await ctx.sql `
     UPDATE posts SET published_at = scheduled_at,
       bumped_at = COALESCE(bumped_at, scheduled_at)

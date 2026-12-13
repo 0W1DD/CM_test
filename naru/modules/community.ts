@@ -13,6 +13,8 @@ export interface Settings {
   mute_new_members: number;
   show_all_replies: number;
   bump_on_reply: number;
+  /** Whether the community bot posts the weather every morning (modules/weather.ts). */
+  daily_weather: number;
   auto_approve: number;
   theme_key_color: string | null;
   banner_image_id: string | null;

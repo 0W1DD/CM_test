@@ -8,11 +8,13 @@ import {
   useRef,
   useState,
 } from "react";
-import { WeatherCard } from "~/components/weather-card";
 import { useNavigate } from "react-router";
 
 /** How many lines a long post shows before "더보기". */
 const LINES = 4;
+
+/** The first line of the daily weather post. */
+const WEATHER_TITLE = "[오늘의 날씨]";
 
 /** Inside it (a post's own page), posts show in full instead of folding long text. */
 export const FullPostContext = createContext(false);
@@ -38,7 +40,10 @@ export function PostCardContent({
   clamp: clampProp = true,
 }: PostCardContentProps) {
   const fullPost = useContext(FullPostContext);
-  const clamp = clampProp && !fullPost;
+  // The daily weather post (naru/modules/weather.ts) is read at a glance:
+  // never folded, though its lines wrap on a phone.
+  const clamp =
+    clampProp && !fullPost && !content.startsWith(WEATHER_TITLE);
   const [expanded, setExpanded] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -154,10 +159,6 @@ export function PostCardContent({
         </button>
       </div>
     );
-  }
-
-  if (content.trim() === "[오늘의 날씨](/weather)") {
-    return <WeatherCard linked />;
   }
 
   return (

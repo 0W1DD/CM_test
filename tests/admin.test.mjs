@@ -396,6 +396,7 @@ test("0009 keeps a community's settings, and checks a colour without GLOB", asyn
     owner_files: 0,
     gate_html: null,
     gate_image_id: null,
+    daily_weather: 0,
   });
   // The same colours as 0001's pattern, without one (Naru's SQLite refuses
   // a GLOB pattern that long).

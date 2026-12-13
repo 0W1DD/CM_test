@@ -24,6 +24,7 @@ import {
 } from "./core.js";
 import { ownImages } from "./images.js";
 import { type PostRow, VISIBLE } from "./post-data.js";
+import { postDailyWeather } from "./weather.js";
 
 export interface NewPost {
   authorProfileId: string;
@@ -281,10 +282,11 @@ export async function answerCommand(
 
 /**
  * Publishes scheduled posts whose time has come (a few a call; reads already
- * show them), sending their mentions and command replies. Every posts
- * mutation runs it first.
+ * show them), sending their mentions and command replies, and today's
+ * weather once 09:00 has come. Every posts mutation runs it first.
  */
 export async function publishDue(ctx: MutationCtx) {
+  await postDailyWeather(ctx);
   const { rows } = await ctx.sql<Published & { root_post_id: string | null }>`
     UPDATE posts SET published_at = scheduled_at,
       bumped_at = COALESCE(bumped_at, scheduled_at)
