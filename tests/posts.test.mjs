@@ -198,6 +198,19 @@ test("only staff schedule posts; scheduled posts stay hidden until due, then pub
   await write(site, "m-bob", profiles.bob, "something");
   assert.equal(site.rows("SELECT published_at FROM posts WHERE id = ?", post.id)[0].published_at, site.now - 3600000 + 3600000);
   assert.deepEqual(site.notifications.map((n) => n.members), [["m-alice"]]);
+  // Once published, its writer edits it as any other post.
+  const edited = await site.mutate("posts:update", { profile_id: profiles.owner, post_id: post.id, content: "later, fixed" }, as("m-owner"));
+  assert.equal(edited.content, "later, fixed");
+});
+
+test("a scheduled post is not edited while it waits", async () => {
+  const { site, profiles } = await community();
+  const at = new Date(site.now + 3600000).toISOString();
+  const post = await write(site, "m-owner", profiles.owner, "later", { scheduled_at: at });
+  assert.equal(
+    await refusal(site.mutate("posts:update", { profile_id: profiles.owner, post_id: post.id, content: "x" }, as("m-owner"))),
+    "not_found",
+  );
 });
 
 test("the owner and moderators write announcements; they are listed", async () => {

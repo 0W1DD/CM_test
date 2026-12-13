@@ -121,4 +121,38 @@ test("what a box gives is used without the staff, and may be donated to the shar
   assert.equal(requests() > 0, true);
   const ok = await site.mutate("uses:approve", { use_id: cupUse.id }, as("m-owner"));
   assert.equal(ok.status, "approved");
+
+  // A clean-up of the staff-approved entries leaves the donation and the use done without them.
+  assert.deepEqual(await site.query("uses:purgeCount", { status: "approved" }, as("m-owner")), { count: 1 });
+  assert.deepEqual(await site.mutate("uses:purge", { status: "approved" }, as("m-owner")), { deleted: 1 });
+  const kept = await site.query("uses:list", null, as("m-owner"));
+  assert.deepEqual(kept.data.map((u) => u.kind).sort(), ["donate", "use"]);
+});
+
+test("what a box gives is not for sale, and /buy keeps to a box a day", async () => {
+  const { site, profiles, box, buy, open } = await withBox();
+  await site.mutate("shop:adminGrant", { kind: "item", profile_id: profiles.alice, item_id: box.id }, as("m-owner"));
+  const got = await open("m-alice", profiles.alice);
+  const gold = () => site.rows("SELECT amount FROM shop_balances WHERE profile_id = ?", profiles.bob)[0].amount;
+  const held = (item) =>
+    site.rows("SELECT qty FROM shop_inventory WHERE profile_id = ? AND item_id = ?", profiles.bob, item)[0]?.qty ?? 0;
+  const post = async (content) => {
+    site.now += 1000;
+    const p = await site.mutate("posts:create", { profile_id: profiles.bob, content }, as("m-bob"));
+    return site.rows("SELECT content FROM posts WHERE in_reply_to_id = ?", p.id)[0]?.content;
+  };
+  // Neither by the shop's buy nor by /buy.
+  await buy("m-bob", profiles.bob);
+  assert.equal(await refusal(site.mutate("shop:buy", { profile_id: profiles.bob, item_id: got.item_id }, as("m-bob"))), "not_for_sale");
+  assert.equal(await post(`/buy ${got.entry}`), "랜덤박스에서 나오는 물건은 살 수 없습니다");
+  assert.equal(held(got.item_id), 0);
+  // Bob bought his box today with the shop's buy; /buy is refused too, until tomorrow.
+  assert.equal(held(box.id), 1);
+  const before = gold();
+  assert.match(await post("/buy 크리스마스 랜덤박스"), /하루에 한 번만/);
+  assert.deepEqual([held(box.id), gold()], [1, before]);
+  site.now += 24 * 3_600_000;
+  assert.match(await post("/buy 크리스마스 랜덤박스"), /구매 완료/);
+  assert.equal(await refusal(buy("m-bob", profiles.bob)), "box_bought_today");
+  assert.equal(held(box.id), 2);
 });

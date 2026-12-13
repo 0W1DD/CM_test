@@ -196,6 +196,19 @@ export async function giftPin(ctx, args) {
             await give(holder, other.recipient_id);
             await give(other.profile_id, holder);
         }
+        else if (holder && old === null) {
+            // The giver was left out of the draw: the holder takes someone no
+            // one gives to (the giver themselves, most often), so they stay in.
+            const { rows: free } = await ctx.sql `
+        SELECT profile_id FROM gift_entries
+        WHERE week = ${week} AND profile_id NOT IN (${holder}, ${recipient})
+          AND profile_id NOT IN (
+            SELECT recipient_id FROM gift_entries
+            WHERE week = ${week} AND recipient_id IS NOT NULL
+              AND profile_id != ${holder})
+        ORDER BY profile_id = ${giver} DESC, created_at LIMIT 1`;
+            await give(holder, free[0]?.profile_id ?? null);
+        }
         else if (holder)
             await give(holder, old);
     }

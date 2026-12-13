@@ -171,6 +171,21 @@ test("a pin after the draw trades places, even with the one it would leave givin
   assert.deepEqual([alice.recipient.username, alice.pinned], ["carol", false]);
 });
 
+test("a pin after the draw for someone the draw left out keeps everyone in", async () => {
+  const { site, profiles, call } = await setup();
+  for (const name of ["alice", "bob", "carol"]) await call("giftSignup", `m-${name}`, profiles[name]);
+  site.now = MONDAY_10 + 6 * DAY + 10 * HOUR;
+  await site.mutate("events:settle", {}, as("m-bob"));
+  // As the draw leaves it after alice and bob were pinned to each other: carol out.
+  site.run("UPDATE gift_entries SET pinned = 0, recipient_id = NULL");
+  site.run("UPDATE gift_entries SET recipient_id = ? WHERE profile_id = ?", profiles.bob, profiles.alice);
+  site.run("UPDATE gift_entries SET recipient_id = ? WHERE profile_id = ?", profiles.alice, profiles.bob);
+  await site.mutate("events:giftPin", { profile_id: profiles.carol, recipient_id: profiles.alice }, as("m-mod"));
+  const week = await site.query("events:admin", {}, as("m-mod"));
+  const to = Object.fromEntries(week.entries.map((e) => [e.giver.username, e.recipient?.username]));
+  assert.deepEqual(to, { alice: "bob", bob: "carol", carol: "alice" });
+});
+
 test("the staff may pin someone to themselves; the draw never does", async () => {
   const { site, profiles, call } = await setup(["alice", "bob", "carol", "dave"]);
   for (const name of ["alice", "bob", "carol", "dave"])

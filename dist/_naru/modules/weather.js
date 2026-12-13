@@ -9,8 +9,8 @@
 import { botProfileId } from "./commands.js";
 import { settingsOf } from "./community.js";
 import { uuidv7 } from "./core.js";
+import { KST, kstDay } from "./kst.js";
 import { randomInt } from "./random.js";
-const KST = 9 * 3_600_000;
 /** How cloudy, clearest first: the sky moves a step at a time. */
 export const CLOUDS = [
     "쾌청",
@@ -405,10 +405,8 @@ export function weatherText(f) {
         "```",
     ].join("\n");
 }
-/** A moment's Korean date, "YYYY-MM-DD". */
-const kstDay = (ms) => new Date(ms + KST).toISOString().slice(0, 10);
 /** 09:00 in Korea on the Korean date `day`. */
-const nineOn = (day) => Date.parse(`${day}T00:00:00Z`);
+const nineOn = (day) => Date.parse(`${day}T09:00:00Z`) - KST;
 /** The forecast posted on `day`, if any. */
 export async function forecastOn(ctx, day) {
     const { rows } = await ctx.sql `

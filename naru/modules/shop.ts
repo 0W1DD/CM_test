@@ -5,6 +5,7 @@
 // unique item is held once. Rows answer in commung's shapes (camelCase, as
 // its API passed its rows through).
 import { bool, type Ctx, iso, list, type MutationCtx, uuidv7 } from "./core.js";
+import { kstDayStart } from "./kst.js";
 
 export const CURRENCY_NAME_MAX = 50;
 export const NAME_MAX = 100;
@@ -645,7 +646,11 @@ export async function transferItem(
   return item;
 }
 
-/** Buys one of an item with its currency: charges, then adds it, or neither. */
+/**
+ * Buys one of an item with its currency: charges, then adds it, or neither.
+ * What a random box gives is not for sale, and a random box is bought once
+ * a Korean day per profile; the shop page and /buy both come here.
+ */
 export async function purchaseItem(
   ctx: MutationCtx,
   p: { profileId: string; itemId: string; actor?: string | null },
@@ -653,6 +658,20 @@ export async function purchaseItem(
   const item = await getItem(ctx, p.itemId);
   if (!item)
     throw new ShopError("NOT_FOUND", "상품을 찾을 수 없습니다", "not_found");
+  if (item.boxEntry)
+    throw invalid("랜덤박스에서 나오는 물건은 살 수 없습니다", "not_for_sale");
+  if (item.randomBox) {
+    const { rows } = await ctx.sql<{ n: number }>`
+      SELECT count(*) AS n FROM shop_transactions
+      WHERE profile_id = ${p.profileId} AND item_id = ${p.itemId}
+        AND kind = 'item_purchase' AND created_at >= ${kstDayStart(ctx.now)}`;
+    if ((rows[0]?.n ?? 0) > 0)
+      throw new ShopError(
+        "CONFLICT",
+        "랜덤박스는 하루에 한 번만 살 수 있습니다. 내일 다시 와 주세요.",
+        "box_bought_today",
+      );
+  }
   if (item.isUnique && (await owns(ctx, p.profileId, p.itemId)))
     throw alreadyOwned();
   await charge(ctx, p.profileId, item.currencyId, item.priceAmount);

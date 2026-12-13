@@ -67,7 +67,7 @@ export async function updatePost(ctx, args) {
     const post = await livePost(ctx, postId, "게시물을 찾을 수 없습니다");
     if (post.author_id !== caller.profileId)
         denied(ctx, "본인의 게시물만 수정할 수 있습니다", "not_post_author");
-    if (post.published_at === null || post.scheduled_at !== null)
+    if (post.published_at === null)
         invalid(ctx, "예약된 게시물은 수정할 수 없습니다", "scheduled_post");
     const { rows: images } = await ctx.sql `
     SELECT image_id FROM post_images WHERE post_id = ${postId} ORDER BY position`;
