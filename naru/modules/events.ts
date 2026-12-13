@@ -9,13 +9,12 @@
 // settleGifts, which the events mutations run first (as posts' publishDue).
 import type { Ctx, MutationCtx } from "./core.js";
 import { imageJson, imagesById } from "./images.js";
+import { HOUR, KST, kstDay, kstDayStart } from "./kst.js";
 import { authorsById } from "./post-data.js";
 import { randomInt } from "./random.js";
 import { grantMany } from "./shop.js";
 
-const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-const KST = 9 * HOUR;
 
 /**
  * When the gift exchange opens: Monday 2026-11-16, 00:00 in Korea. Before
@@ -28,15 +27,9 @@ export const EVENTS_NOT_STARTED = "월요일부터 참여 가능합니다.";
 export const CHECK_IN_COINS = 1;
 export const GIFT_COINS = 5;
 
-/** A moment's Korean date, "YYYY-MM-DD". */
-export const kstDay = (ms: number) =>
-  new Date(ms + KST).toISOString().slice(0, 10);
+export { kstDay, kstDayStart };
 
 /** Whether it is before noon in Korea: the check-in's hours. */
-/** When the KST day `ms` falls on began. */
-export const kstDayStart = (ms: number) =>
-  Date.parse(`${kstDay(ms)}T00:00:00Z`) - KST;
-
 export const isMorning = (ms: number) => new Date(ms + KST).getUTCHours() < 12;
 
 /** The Monday (Korean date) of the week `ms` falls in. */

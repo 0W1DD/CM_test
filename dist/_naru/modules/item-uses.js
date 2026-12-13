@@ -72,7 +72,7 @@ export async function useJson(ctx, rows, viewer) {
 /**
  * The entries a use log clean-up takes, as a WHERE clause and its values:
  * written before `before` (all until now when absent) and from `after`,
- * only confirmed or waiting ones by `status` ("approved", "pending"), and
+ * only staff-confirmed or waiting ones by `status` ("approved", "pending"), and
  * only those a profile wrote or received by `username`.
  */
 export function usesPurgeWhere(ctx, a) {
@@ -84,8 +84,10 @@ export function usesPurgeWhere(ctx, a) {
         conditions.push("created_at >= ?");
         values.push(after);
     }
+    // "approved": confirmed by the staff, not what needed no one (donations
+    // and random box items), which only a clean-up of everything takes.
     if (a.status === "approved")
-        conditions.push("approved_at IS NOT NULL");
+        conditions.push("approved_by IS NOT NULL");
     else if (a.status === "pending")
         conditions.push("approved_at IS NULL");
     const username = typeof a.username === "string" ? a.username.trim().replace(/^@/, "") : "";

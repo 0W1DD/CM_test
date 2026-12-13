@@ -138,7 +138,8 @@ export async function create(ctx: MutationCtx, args: unknown) {
 /**
  * Edits the profile's own post (PATCH /app/posts/:post_id), keeping what it
  * was in post_history. Only the owner and moderators set or clear an
- * announcement.
+ * announcement. A scheduled post is edited once it is published (it keeps
+ * its scheduled_at), not while it waits.
  */
 export async function update(ctx: MutationCtx, args: unknown) {
   const a = argsOf(args);
@@ -155,8 +156,6 @@ export async function update(ctx: MutationCtx, args: unknown) {
   if (!post) notFound(ctx, "게시물을 찾을 수 없습니다");
   if (post.author_id !== profile.id)
     denied(ctx, "본인의 게시물만 수정할 수 있습니다", "not_author");
-  if (post.scheduled_at !== null)
-    invalid(ctx, "예약된 게시물은 수정할 수 없습니다", "scheduled_post");
   const announcement =
     typeof a.announcement === "boolean" ? a.announcement : undefined;
   if (

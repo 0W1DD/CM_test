@@ -1,10 +1,9 @@
 import { imageJson, imagesById } from "./images.js";
+import { HOUR, KST, kstDay, kstDayStart } from "./kst.js";
 import { authorsById } from "./post-data.js";
 import { randomInt } from "./random.js";
 import { grantMany } from "./shop.js";
-const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-const KST = 9 * HOUR;
 /**
  * When the gift exchange opens: Monday 2026-11-16, 00:00 in Korea. Before
  * then it refuses to take part (the check-in is open all along).
@@ -14,11 +13,8 @@ export const EVENTS_NOT_STARTED = "월요일부터 참여 가능합니다.";
 /** Coins for a morning check-in, and for each gift sent in a week. */
 export const CHECK_IN_COINS = 1;
 export const GIFT_COINS = 5;
-/** A moment's Korean date, "YYYY-MM-DD". */
-export const kstDay = (ms) => new Date(ms + KST).toISOString().slice(0, 10);
+export { kstDay, kstDayStart };
 /** Whether it is before noon in Korea: the check-in's hours. */
-/** When the KST day `ms` falls on began. */
-export const kstDayStart = (ms) => Date.parse(`${kstDay(ms)}T00:00:00Z`) - KST;
 export const isMorning = (ms) => new Date(ms + KST).getUTCHours() < 12;
 /** The Monday (Korean date) of the week `ms` falls in. */
 export function weekOf(ms) {
