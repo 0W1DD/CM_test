@@ -664,9 +664,10 @@ body:has(.gift-arrival) .snowfall {
   --cut: 8px;
 }
 
-/* Announcements: a Christmas card. Pine green with snow-white writing, a
-   candy-cane stripe along the top, a holly-red bar on the left and a gold
-   badge, so they stand apart from every other post. The colours inside are
+/* Announcements: a Christmas card. Pine green warming into gold toward the
+   bottom right, with snow-white writing, a candy-cane stripe along the top,
+   a holly-red bar on the left and a gold badge, so they stand apart from
+   every other post. The colours inside are
    swapped through the theme's own variables, so the text, links and
    buttons follow without touching the post card. */
 .bg-announce {
@@ -675,6 +676,10 @@ body:has(.gift-arrival) .snowfall {
   --holly: #c8102e;
   --gold: #f2c94c;
   --snow: #fbf7ea;
+  /* Where the gradient ends: gold dark enough for the white writing. */
+  --announce-end: #8c7418;
+  /* Under the "더보기" button where the text cannot fade (old browsers). */
+  --post-bg: var(--announce-end);
   --foreground: var(--snow);
   --card-foreground: var(--snow);
   --muted-foreground: #c8d9c1;
@@ -687,7 +692,7 @@ body:has(.gift-arrival) .snowfall {
   --accent-foreground: var(--snow);
   position: relative;
   padding-top: 6px;
-  background: var(--pine);
+  background: linear-gradient(135deg, var(--pine) 20%, var(--announce-end));
   border-left-color: var(--holly);
   color: var(--foreground);
 }
@@ -741,25 +746,28 @@ body:has(.gift-arrival) .snowfall {
   color: var(--pine);
 }
 
-/* In the dark the page itself is pine-dark, so the card turns holly red
-   with a pine bar and stripe instead, and still stands out. */
+/* In the dark the page itself is pine-dark, so the card turns a dim sunset
+   instead, dark gold into deep rose, with a holly bar and stripe. */
 .dark .bg-announce {
-  --card: #8e1a2b;
-  --background: #8e1a2b;
-  --muted-foreground: #f1cdd0;
-  --primary-foreground: #6d1121;
-  background: #7a1426;
-  border-left-color: var(--pine);
+  --snow: #fbefe0;
+  --gold: #ffc95c;
+  --announce-end: #4a1820;
+  --card: #4d2d1c;
+  --background: #4d2d1c;
+  --muted-foreground: #e2c2bd;
+  --primary-foreground: #4a1418;
+  background: linear-gradient(135deg, #4f4318, var(--announce-end));
+  border-left-color: var(--holly);
 }
 .dark .bg-announce::before {
   background: repeating-linear-gradient(
     -45deg,
-    var(--pine) 0 8px,
+    var(--holly) 0 8px,
     var(--snow) 8px 16px
   );
 }
 .dark .announce-badge {
-  color: #6d1121;
+  color: #4a1418;
 }
 
 /* Links and focus: accent, clearly visible. */
