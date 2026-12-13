@@ -82,8 +82,6 @@ test("one bot profile replies to every command, made when first needed", async (
   }, as(member));
   assert.ok(await refusal(rename("m-alice")));
   await rename("m-owner");
-  const pin = await site.mutate("bots:pinWeatherPost", {}, as("m-owner"));
-  assert.ok(pin.path.startsWith("/@bot_2/"));
   const ownerSession = await site.query("me:session", null, as("m-owner"));
   assert.ok(ownerSession.profiles.some(p => p.id === bot.id && p.name === "겨울지기" && p.role === "owner"));
   await site.mutate("members:setRole", {membership_id: "m-bob", role: "owner"}, as("m-owner"));
@@ -335,31 +333,16 @@ test("bot:mentions: posts that mention the bot, reply to it, or hold a command f
   );
 });
 
-test("only an owner can pin the weather card, and retries reuse the original bot post", async () => {
-  const { site } = await community();
-  const pin = (member) => site.mutate("bots:pinWeatherPost", {}, as(member));
-  assert.equal(await refusal(pin("m-alice")), "not_owner");
-  const first = await pin("m-owner");
-  assert.match(first.path, /^\/@bot\//);
-  site.now += 86400000;
-  assert.deepEqual(await pin("m-owner"), first);
-  const posts = site.rows("SELECT id, pinned_at FROM posts WHERE content = ?", "[오늘의 날씨](/weather)");
-  assert.equal(posts.length, 1);
-  assert.ok(posts[0].pinned_at);
-  assert.ok(first.path.endsWith("/" + posts[0].id));
-});
-
-
-test("upgrading assigns an existing pinned bot to the owner without recreating its profile or post", async () => {
+test("upgrading assigns an existing bot to the owner without recreating its profile", async () => {
   const { site, profiles } = await community({ pending: "0028" });
   addProfile(site, "m-bob", "bot", { primary: false });
-  const pin = await site.mutate("bots:pinWeatherPost", {}, as("m-owner"));
+  assert.equal((await post(site, "m-alice", profiles.alice, "/coin")).username, "bot_2");
   const [{id}] = site.rows("SELECT command_bot_profile_id AS id FROM settings");
   site.run("DELETE FROM profile_owners WHERE profile_id = ?", id); // pre-upgrade state
   site.migrate();
   const session = await site.query("me:session", null, as("m-owner"));
   assert.ok(session.profiles.some(p => p.id === id && p.role === "owner"));
-  assert.deepEqual(await site.mutate("bots:pinWeatherPost", {}, as("m-owner")), pin);
   assert.equal((await post(site, "m-alice", profiles.alice, "/coin")).username, "bot_2");
+  assert.equal(site.rows("SELECT command_bot_profile_id AS id FROM settings")[0].id, id);
   assert.equal(site.rows("SELECT member FROM profile_owners JOIN profiles ON id = profile_id WHERE username = 'bot'")[0].member, "m-bob");
 });

@@ -14,10 +14,13 @@ import {
 import { EmptyState } from "~/components/shared/EmptyState";
 import { useAuth } from "~/hooks/useAuth";
 import { useCurrentInstance } from "~/hooks/useCurrentInstance";
-import { subscribe } from "~/lib/naru";
+import { mutate, subscribe } from "~/lib/naru";
 import { DEMO_POST, useTourDemo } from "~/lib/tour-demo";
 
 type TimelineTab = "home" | "posts";
+
+// When the timeline last asked for today's weather post (once a minute at most).
+let weatherAsked = 0;
 const TAB_KEY = "timeline-tab";
 
 function savedTab(): TimelineTab {
@@ -105,6 +108,17 @@ export default function Home() {
       postListRef.current?.refresh();
     }
   }, [isAuthenticated, belongsToCurrentInstance, currentProfile?.id]);
+
+  // Today's weather post goes up the first time anyone opens the timeline
+  // after 09:00 (the site has no clock of its own); then the list reloads.
+  useEffect(() => {
+    if (!isAuthenticated || !belongsToCurrentInstance) return;
+    if (Date.now() - weatherAsked < 60_000) return;
+    weatherAsked = Date.now();
+    mutate("weather:settle")
+      .then(() => postListRef.current?.refresh())
+      .catch(() => {});
+  }, [isAuthenticated, belongsToCurrentInstance]);
 
   // Refetch posts when navigating back from deleted post
   useEffect(() => {

@@ -171,6 +171,38 @@ test("a pin after the draw trades places, even with the one it would leave givin
   assert.deepEqual([alice.recipient.username, alice.pinned], ["carol", false]);
 });
 
+test("the staff may pin someone to themselves; the draw never does", async () => {
+  const { site, profiles, call } = await setup(["alice", "bob", "carol", "dave"]);
+  for (const name of ["alice", "bob", "carol", "dave"])
+    await call("giftSignup", `m-${name}`, profiles[name]);
+  const pairs = async () => {
+    const week = await site.query("events:admin", {}, as("m-mod"));
+    return Object.fromEntries(week.entries.map((e) => [e.giver.username, e.recipient?.username]));
+  };
+  const everyoneOnce = (to) => assert.deepEqual(Object.values(to).sort(), ["alice", "bob", "carol", "dave"]);
+  // Before the draw: alice gives to herself, and nobody else may take her.
+  await site.mutate("events:giftPin", { profile_id: profiles.alice, recipient_id: profiles.alice }, as("m-mod"));
+  assert.equal(
+    await refusal(site.mutate("events:giftPin", { profile_id: profiles.bob, recipient_id: profiles.alice }, as("m-mod"))),
+    "recipient_taken",
+  );
+  for (let i = 0; i < 5; i++) {
+    site.run("UPDATE gift_weeks SET assigned_at = NULL");
+    site.now = MONDAY_10 + 6 * DAY + i * 60_000;
+    await site.mutate("events:settle", {}, as("m-bob"));
+    const to = await pairs();
+    everyoneOnce(to);
+    assert.equal(to.alice, "alice");
+    for (const name of ["bob", "carol", "dave"]) assert.notEqual(to[name], name);
+  }
+  // After the draw: bob to himself trades places with whoever drew him.
+  await site.mutate("events:giftPin", { profile_id: profiles.bob, recipient_id: profiles.bob }, as("m-mod"));
+  const to = await pairs();
+  everyoneOnce(to);
+  assert.deepEqual([to.alice, to.bob], ["alice", "bob"]);
+  for (const name of ["carol", "dave"]) assert.notEqual(to[name], name);
+});
+
 test("the staff see every gift; members see only their own and what they were given", async () => {
   const { site, profiles, call, status } = await setup(["alice", "bob"]);
   await call("giftSignup", "m-alice", profiles.alice);

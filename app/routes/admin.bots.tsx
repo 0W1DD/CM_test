@@ -2,7 +2,6 @@
 // communities.$slug.bots), for the owner.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Copy, Eye, EyeOff, Key, Plus, Trash2 } from "lucide-react";
-import { useNavigate } from "react-router";
 import { useId, useState } from "react";
 import { Button } from "~/components/ui/button";
 import {
@@ -499,13 +498,66 @@ const BOT_CALLS = [
   'mutate("bot:removeReaction", { token, post_id, emoji })',
 ];
 
-function CommunityBots() {
-  const navigate = useNavigate();
-  const weatherPost = useMutation({
-    mutationFn: () => mutate<{ path: string }>("bots:pinWeatherPost", {}),
-    onSuccess: ({ path }) => navigate(path),
-    onError: (error) => toast.error(errorMessage(error, "날씨 글을 고정하지 못했어요.")),
+/**
+ * The daily weather post (naru/modules/weather.ts): on or off, and the last
+ * one posted.
+ */
+function DailyWeather() {
+  const queryClient = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ["daily-weather"],
+    queryFn: () =>
+      query<{ on: boolean; last: { day: string; text: string } | null }>(
+        "weather:status",
+      ),
   });
+  const toggle = useMutation({
+    mutationFn: (on: boolean) => mutate("weather:setEnabled", { on }),
+    onSuccess: (_, on) => {
+      toast.success(on ? "매일 날씨 글을 켰어요." : "매일 날씨 글을 껐어요.");
+      queryClient.invalidateQueries({ queryKey: ["daily-weather"] });
+    },
+    onError: (error) => toast.error(errorMessage(error, "바꾸지 못했어요.")),
+  });
+  const on = data?.on ?? false;
+  return (
+    <Card>
+      <CardContent className="pt-6 space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <h4 className="text-sm font-medium">
+            오늘의 날씨 {data && (on ? "· 켜짐" : "· 꺼짐")}
+          </h4>
+          <Button
+            size="sm"
+            variant={on ? "outline" : "default"}
+            disabled={!data || toggle.isPending}
+            onClick={() => toggle.mutate(!on)}
+          >
+            {on ? "끄기" : "켜기"}
+          </Button>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          매일 오전 9시(한국 시간)에 커뮤니티 봇이 그날의 날씨를 글로 올려요.
+          낮과 밤의 기온과 체감온도, 하늘, 눈·비, 바람, 쌓인 눈과 주의사항이
+          들어가요. 9시가 지나고 누군가 처음 사이트를 쓸 때 올라가며, 글 시각은
+          9시로 표시돼요.
+        </p>
+        {data?.last && (
+          <div className="space-y-1">
+            <p className="text-xs text-muted-foreground">
+              마지막 날씨 ({data.last.day})
+            </p>
+            <pre className="whitespace-pre-wrap font-sans text-sm bg-muted p-3">
+              {data.last.text}
+            </pre>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function CommunityBots() {
   const { instanceSlug: slug } = useCurrentInstance();
   const queryClient = useQueryClient();
 
@@ -535,14 +587,7 @@ function CommunityBots() {
           tone="lilac"
         />
 
-        <Card>
-          <CardContent className="pt-6 space-y-3">
-            <p>커뮤니티 봇의 프로필에 오전·오후 날씨 카드를 고정합니다. 매일 오전 9시(한국 시간)에 바뀌어요.</p>
-            <Button onClick={() => weatherPost.mutate()} disabled={weatherPost.isPending}>
-              {weatherPost.isPending ? "날씨 글 여는 중…" : "날씨 글 고정하기"}
-            </Button>
-          </CardContent>
-        </Card>
+        <DailyWeather />
 
         <Card>
           <CardContent className="pt-6">
