@@ -1,5 +1,6 @@
 import { Smile } from "lucide-react";
 import { useEffect, useState } from "react";
+import { AVAILABLE_REACTIONS } from "~/lib/reactions";
 
 interface Reaction {
   emoji: string;
@@ -18,30 +19,6 @@ interface PostCardReactionsProps {
   onRemoveReaction: (emoji: string) => Promise<void>;
   isReply?: boolean;
 }
-
-const AVAILABLE_REACTIONS = [
-  { emoji: "❤️", label: "좋아요" },
-  { emoji: "🎉", label: "축하" },
-  { emoji: "😂", label: "웃김" },
-  { emoji: "😲", label: "놀람" },
-  { emoji: "🤔", label: "생각" },
-  { emoji: "😢", label: "슬픔" },
-  { emoji: "👀", label: "주목" },
-  { emoji: "👍", label: "좋아" },
-  { emoji: "🙏", label: "감사" },
-  { emoji: "😭", label: "오열" },
-  { emoji: "😡", label: "화남" },
-  { emoji: "🥺", label: "애원" },
-  { emoji: "💀", label: "해골" },
-  { emoji: "🔥", label: "불" },
-  { emoji: "✨", label: "반짝" },
-  { emoji: "👏", label: "박수" },
-  { emoji: "⚔️", label: "전투" },
-  { emoji: "🩸", label: "피" },
-  { emoji: "🕯️", label: "촛불" },
-  { emoji: "🎲", label: "주사위" },
-  { emoji: "💤", label: "잠" },
-];
 
 // The reactions this browser used last, newest first, so the picker puts
 // them at the front. Kept per browser; without storage the order is fixed.

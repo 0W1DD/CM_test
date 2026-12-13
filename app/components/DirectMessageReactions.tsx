@@ -1,5 +1,6 @@
 import { Smile } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { AVAILABLE_REACTIONS, pickerOpensBelow } from "~/lib/reactions";
 
 interface Reaction {
   emoji: string;
@@ -20,30 +21,6 @@ interface DirectMessageReactionsProps {
   isFromMe?: boolean;
 }
 
-const AVAILABLE_REACTIONS = [
-  { emoji: "❤️", label: "좋아요" },
-  { emoji: "🎉", label: "축하" },
-  { emoji: "😂", label: "웃김" },
-  { emoji: "😲", label: "놀람" },
-  { emoji: "🤔", label: "생각" },
-  { emoji: "😢", label: "슬픔" },
-  { emoji: "👀", label: "주목" },
-  { emoji: "👍", label: "좋아" },
-  { emoji: "🙏", label: "감사" },
-  { emoji: "😭", label: "오열" },
-  { emoji: "😡", label: "화남" },
-  { emoji: "🥺", label: "애원" },
-  { emoji: "💀", label: "해골" },
-  { emoji: "🔥", label: "불" },
-  { emoji: "✨", label: "반짝" },
-  { emoji: "👏", label: "박수" },
-  { emoji: "⚔️", label: "전투" },
-  { emoji: "🩸", label: "피" },
-  { emoji: "🕯️", label: "촛불" },
-  { emoji: "🎲", label: "주사위" },
-  { emoji: "💤", label: "잠" },
-];
-
 export function DirectMessageReactions({
   reactions,
   currentProfileId,
@@ -52,6 +29,15 @@ export function DirectMessageReactions({
   isFromMe = false,
 }: DirectMessageReactionsProps) {
   const [openReactionSelector, setOpenReactionSelector] = useState(false);
+  const [openBelow, setOpenBelow] = useState(false);
+  const pickerRef = useRef<HTMLDivElement>(null);
+
+  // Bring the opened picker fully into view inside the message list.
+  useEffect(() => {
+    if (openReactionSelector) {
+      pickerRef.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [openReactionSelector]);
 
   // Close reaction selector when clicking outside
   useEffect(() => {
@@ -116,7 +102,10 @@ export function DirectMessageReactions({
         <div className="relative reaction-selector inline-flex">
           <button
             type="button"
-            onClick={() => setOpenReactionSelector(!openReactionSelector)}
+            onClick={(event) => {
+              setOpenBelow(pickerOpensBelow(event.currentTarget));
+              setOpenReactionSelector(!openReactionSelector);
+            }}
             className="inline-flex items-center gap-1 px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground hover:bg-accent border border-border rounded-full transition-colors"
           >
             <Smile className="h-3 w-3" />
@@ -124,7 +113,8 @@ export function DirectMessageReactions({
 
           {openReactionSelector && (
             <div
-              className={`absolute bottom-full mb-2 bg-popover border-[1.5px] border-[var(--frame)] p-2 flex gap-1 z-10 ${
+              ref={pickerRef}
+              className={`absolute ${openBelow ? "top-full mt-2" : "bottom-full mb-2"} bg-popover border-[1.5px] border-[var(--frame)] p-2 grid grid-cols-7 gap-1 w-max max-h-56 overflow-y-auto z-10 ${
                 isFromMe ? "right-0" : "left-0"
               }`}
             >
