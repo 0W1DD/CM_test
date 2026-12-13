@@ -326,6 +326,12 @@ button:active,
 /* Long posts on the timeline: four lines (cut where the fourth line ends,
    see PostCardContent), then "… 더보기" at the end of the fourth line, over
    a fade into the post's own background. */
+/* The daily weather post's code block wraps on a phone, between its items. */
+.post-weather pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .post-body-folded {
   overflow: hidden;
 }

@@ -13,8 +13,8 @@ import { useNavigate } from "react-router";
 /** How many lines a long post shows before "더보기". */
 const LINES = 4;
 
-/** The first line of the daily weather post. */
-const WEATHER_TITLE = "[오늘의 날씨]";
+/** The daily weather post (naru/modules/weather.ts): a code block under its title. */
+const WEATHER_POST = /^(```\n)?\[오늘의 날씨\]/;
 
 /** Inside it (a post's own page), posts show in full instead of folding long text. */
 export const FullPostContext = createContext(false);
@@ -40,10 +40,10 @@ export function PostCardContent({
   clamp: clampProp = true,
 }: PostCardContentProps) {
   const fullPost = useContext(FullPostContext);
-  // The daily weather post (naru/modules/weather.ts) is read at a glance:
-  // never folded, though its lines wrap on a phone.
-  const clamp =
-    clampProp && !fullPost && !content.startsWith(WEATHER_TITLE);
+  // The daily weather post is read at a glance: never folded, and its code
+  // block wraps on a phone instead of scrolling sideways (post-weather).
+  const weather = WEATHER_POST.test(content);
+  const clamp = clampProp && !fullPost && !weather;
   const [expanded, setExpanded] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -169,7 +169,7 @@ export function PostCardContent({
         {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
         <div
           ref={bodyRef}
-          className={`post-body prose${folded ? " post-body-folded" : ""} dark:prose-invert ${
+          className={`post-body prose${folded ? " post-body-folded" : ""}${weather ? " post-weather" : ""} dark:prose-invert ${
             isReply ? "prose-sm text-[14px]" : "prose-sm text-[15px]"
           } max-w-none text-foreground leading-relaxed`}
           // biome-ignore lint/security/noDangerouslySetInnerHtml: sanitized html

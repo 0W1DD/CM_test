@@ -1,53 +1,107 @@
 // The daily weather post: a made-up forecast of the community's world, by
 // day and by night (temperature and how it feels, the sky, snow or rain,
-// the wind), with the snow lying on the ground and what to watch out for.
-// Each day follows on from the one before, a little warmer or colder,
-// clearer or cloudier. There is no scheduler, so the first call after 09:00
-// in Korea posts it (publishDue runs it), dated 09:00 as if posted then.
+// the wind and where it blows from), with the snow lying on the ground and
+// what to watch out for. Each day follows on from the one before, a little
+// warmer or colder, clearer or cloudier; now and then comes a cold snap or
+// a mild day, and rarely an aurora or diamond dust. There is no scheduler,
+// so the first call after 09:00 in Korea posts it (publishDue runs it),
+// dated 09:00 as if posted then.
 import { botProfileId } from "./commands.js";
 import { settingsOf } from "./community.js";
 import { uuidv7 } from "./core.js";
 import { randomInt } from "./random.js";
 const KST = 9 * 3_600_000;
-export const SKIES = ["맑음", "구름 조금", "구름 많음", "흐림"];
+/** How cloudy, clearest first: the sky moves a step at a time. */
+export const CLOUDS = [
+    "쾌청",
+    "맑음",
+    "구름 조금",
+    "구름 많음",
+    "흐림",
+    "잔뜩 흐림",
+];
+/** What falls; display adds "한때", "늦게" or "뒤 그침" now and then. */
 export const FALLS = [
     "눈·비 없음",
+    "눈발 날림",
+    "다이아몬드 더스트",
+    "가랑눈",
+    "싸락눈",
     "눈 조금",
     "눈",
     "함박눈",
     "폭설",
     "진눈깨비",
+    "어는비",
+    "이슬비",
     "비",
 ];
+/** How the wind blows, stillest first. */
 export const WINDS = [
+    "고요함",
     "바람 없음",
+    "산들바람",
     "바람 약함",
     "바람 조금 강함",
+    "찬 바람",
     "바람 강함",
+    "돌풍",
+    "강풍",
     "눈보라",
+    "칼바람",
+];
+export const SNOWING = [
+    "가랑눈",
+    "싸락눈",
+    "눈 조금",
+    "눈",
+    "함박눈",
+    "폭설",
+];
+const RAINING = ["진눈깨비", "어는비", "이슬비", "비"];
+export const CALM = ["고요함", "바람 없음"];
+const STRONG = [
+    "바람 강함",
+    "돌풍",
+    "강풍",
+    "눈보라",
+    "칼바람",
 ];
 /** How fast each wind blows (m/s), for how cold it feels. */
 const WIND_SPEED = {
+    고요함: 0,
     "바람 없음": 0,
-    "바람 약함": 2,
+    산들바람: 2,
+    "바람 약함": 3,
     "바람 조금 강함": 5,
+    "찬 바람": 6,
     "바람 강함": 9,
+    돌풍: 11,
+    강풍: 14,
     눈보라: 13,
+    칼바람: 12,
 };
 /** What each fall adds to the snow on the ground (cm); rain melts it. */
 const SNOW_CM = {
     "눈·비 없음": 0,
+    "눈발 날림": 0,
+    "다이아몬드 더스트": 0,
+    가랑눈: 1,
+    싸락눈: 1,
     "눈 조금": 1,
     눈: 3,
     함박눈: 6,
     폭설: 12,
     진눈깨비: -1,
+    어는비: -1,
+    이슬비: -1,
     비: -3,
 };
-const SNOWING = ["눈 조금", "눈", "함박눈", "폭설"];
 const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
 /** A whole number from `low` to `high`, both included. */
 const between = (low, high) => low + randomInt(high - low + 1);
+/** True one time in `n`. */
+const oneIn = (n) => randomInt(n) === 0;
 /** One of `options`, each as likely as its weight. */
 function weighted(options) {
     let roll = randomInt(options.reduce((sum, [, w]) => sum + w, 0));
@@ -58,63 +112,150 @@ function weighted(options) {
     }
     return options[0][0];
 }
-/** The sky next to `sky`: mostly the same, or one step clearer or cloudier. */
-function nextSky(sky) {
-    if (sky === null)
-        return SKIES[randomInt(SKIES.length)];
-    const at = SKIES.indexOf(sky) +
-        weighted([
-            [-1, 1],
-            [0, 2],
-            [1, 1],
-        ]);
-    return SKIES[clamp(at, 0, SKIES.length - 1)];
+/** The cloud next to `cloud`: mostly the same, or one step either way. */
+function nextCloud(cloud) {
+    if (cloud === null)
+        return randomInt(CLOUDS.length);
+    const step = weighted([
+        [-1, 1],
+        [0, 2],
+        [1, 1],
+    ]);
+    return clamp(cloud + step, 0, CLOUDS.length - 1);
 }
 /**
- * What falls from `sky` at `temp`: nothing from a clear sky; from clouds,
- * rain above freezing, sleet around it, snow below it, heavy snow only
- * from an overcast one.
+ * What falls from `cloud` at `temp`: nothing from a clear sky (but diamond
+ * dust on a bitter one); from clouds, rain above freezing, sleet and
+ * freezing rain around it, snow below it, heavy snow only when overcast.
  */
-function fallFrom(sky, temp) {
-    if (sky === "맑음" || sky === "구름 조금")
-        return "눈·비 없음";
-    const overcast = sky === "흐림";
-    if (randomInt(4) < (overcast ? 1 : 2))
+function fallFrom(cloud, temp) {
+    if (cloud <= 2)
+        return cloud <= 1 && temp <= -10 && oneIn(4)
+            ? "다이아몬드 더스트"
+            : "눈·비 없음";
+    if (cloud === 3) {
+        if (oneIn(2))
+            return temp <= 0 && oneIn(4) ? "눈발 날림" : "눈·비 없음";
+        if (temp >= 3)
+            return "이슬비";
+        if (temp >= 1)
+            return weighted([
+                ["진눈깨비", 2],
+                ["이슬비", 1],
+            ]);
+        if (temp === 0)
+            return "진눈깨비";
+        if (temp === -1)
+            return weighted([
+                ["진눈깨비", 2],
+                ["어는비", 1],
+            ]);
+        return weighted([
+            ["가랑눈", 2],
+            ["싸락눈", 1],
+            ["눈 조금", 2],
+            ["눈", 1],
+        ]);
+    }
+    const heavy = cloud === 5;
+    if (randomInt(heavy ? 6 : 4) === 0)
         return "눈·비 없음";
     if (temp >= 3)
-        return "비";
+        return heavy
+            ? "비"
+            : weighted([
+                ["비", 2],
+                ["이슬비", 1],
+            ]);
     if (temp >= 1)
         return weighted([
             ["진눈깨비", 2],
             ["비", 1],
         ]);
-    if (temp >= -1)
+    if (temp === 0)
         return "진눈깨비";
-    return overcast
+    if (temp === -1)
+        return weighted([
+            ["진눈깨비", heavy ? 1 : 2],
+            ["어는비", 1],
+        ]);
+    return heavy
         ? weighted([
+            ["눈", 2],
+            ["함박눈", 3],
+            ["폭설", 2],
+        ])
+        : weighted([
+            ["싸락눈", 1],
             ["눈 조금", 2],
             ["눈", 3],
             ["함박눈", 2],
             ["폭설", 1],
-        ])
-        : weighted([
-            ["눈 조금", 2],
-            ["눈", 1],
         ]);
 }
-/** The wind: mostly still; a strong wind in snow is a blizzard. */
-function windWith(fall) {
-    const wind = weighted([
-        ["바람 없음", 4],
-        ["바람 약함", 3],
-        ["바람 조금 강함", 2],
-        ["바람 강함", 1],
+/** A fall as shown: now and then "한때 눈", "늦게 비" or "함박눈 뒤 그침". */
+function fallText(fall) {
+    if (!SNOWING.includes(fall) && !RAINING.includes(fall))
+        return fall;
+    return weighted([
+        [fall, 12],
+        [`한때 ${fall}`, 1],
+        [`늦게 ${fall}`, 1],
+        [`${fall} 뒤 그침`, 1],
     ]);
-    const heavy = fall === "함박눈" || fall === "폭설";
-    if (wind === "바람 강함" && SNOWING.includes(fall))
+}
+/**
+ * How the wind blows: often still; a cold wind only in the cold; a strong
+ * one in snow is a blizzard.
+ */
+function windOf(temp, fall) {
+    const wind = weighted([
+        ["고요함", 2],
+        ["바람 없음", 6],
+        ["산들바람", 3],
+        ["바람 약함", 3],
+        ["바람 조금 강함", 3],
+        ["찬 바람", 2],
+        ["바람 강함", 2],
+        ["돌풍", 1],
+        ["강풍", 1],
+    ]);
+    if (wind === "찬 바람" && temp > -3)
+        return "바람 조금 강함";
+    if (SNOWING.includes(fall) && ["바람 강함", "돌풍", "강풍"].includes(wind))
         return "눈보라";
-    if (heavy && wind === "바람 조금 강함" && randomInt(3) === 0)
-        return "눈보라";
+    return wind;
+}
+/** Where the wind blows from: the south on a mild day, the north in the cold. */
+function directionOf(temp, event) {
+    if (event === "포근")
+        return weighted([
+            ["남풍", 3],
+            ["동풍", 1],
+            ["서풍", 1],
+        ]);
+    if (event === "한파" || temp <= -5)
+        return weighted([
+            ["북풍", 3],
+            ["북서풍", 3],
+            ["서풍", 1],
+        ]);
+    return weighted([
+        ["북풍", 1],
+        ["북서풍", 2],
+        ["서풍", 2],
+        ["동풍", 1],
+        ["남풍", 1],
+    ]);
+}
+/** A wind as shown: "북서풍 강함", "찬 북풍", "북풍 강풍", or as it is. */
+function windText(wind, direction) {
+    if (wind.startsWith("바람 ") && !CALM.includes(wind))
+        return wind.replace("바람", direction);
+    if (wind === "찬 바람")
+        return `찬 ${direction}`;
+    if (wind === "강풍")
+        return `${direction} 강풍`;
     return wind;
 }
 /** How cold `temp` feels in `wind` (the Korea Meteorological Administration's wind chill). */
@@ -125,71 +266,144 @@ export function feelsLike(temp, wind) {
     const v = kmh ** 0.16;
     return Math.round(13.12 + 0.6215 * temp - 11.37 * v + 0.3965 * v * temp);
 }
-function half(temp, sky) {
-    const fall = fallFrom(sky, temp);
-    const wind = windWith(fall);
-    return { temp, feels: feelsLike(temp, wind), sky, fall, wind };
+/**
+ * The sky as shown: fog on a still, dry morning or night; on a clear night,
+ * the stars or the moon, and rarely an aurora.
+ */
+function skyText(cloud, night, fall, wind) {
+    if (fall === "눈·비 없음" && CALM.includes(wind) && oneIn(night ? 6 : 8))
+        return oneIn(3) ? "짙은 안개" : "옅은 안개";
+    if (night && cloud <= 1) {
+        if (oneIn(12))
+            return "오로라";
+        return weighted([
+            ["별이 총총", 4],
+            ["달 밝음", 3],
+            ["달무리", 2],
+            [CLOUDS[cloud], 2],
+        ]);
+    }
+    return CLOUDS[cloud];
 }
-/** What to watch out for, from the day's weather. */
-function warningsOf(f) {
+function half(temp, cloud, night, event) {
+    const fall = fallFrom(cloud, temp);
+    let wind = windOf(temp, fall);
+    const feels = feelsLike(temp, wind);
+    if (feels <= -15 && ["찬 바람", "바람 강함", "돌풍", "강풍"].includes(wind))
+        wind = "칼바람";
+    return {
+        temp,
+        feels,
+        cloud,
+        sky: skyText(cloud, night, fall, wind),
+        fall,
+        fallText: fallText(fall),
+        wind,
+        windText: windText(wind, directionOf(temp, event)),
+    };
+}
+/** What to watch out for, from the day's weather (and yesterday's). */
+function warningsOf(f, previous) {
     const both = [f.day, f.night];
+    const any = (test) => both.some(test);
     const warnings = [];
-    const wet = both.some((h) => h.fall === "비" || h.fall === "진눈깨비");
+    const wet = any((h) => RAINING.includes(h.fall));
     const thaw = f.day.temp >= 1 && f.snowCm > 0;
     if ((wet || thaw) && f.night.temp < 0)
         warnings.push("빙판길 주의");
-    if (both.some((h) => h.wind === "바람 강함" || h.wind === "눈보라"))
+    if (any((h) => STRONG.includes(h.wind)))
         warnings.push("바람 주의");
-    if (both.some((h) => h.fall === "폭설"))
+    if (any((h) => h.fall === "폭설"))
         warnings.push("폭설 주의");
-    if (both.some((h) => SNOWING.includes(h.fall)))
+    if (any((h) => SNOWING.includes(h.fall)))
         warnings.push("집 들어오기 전 눈을 털 것");
-    if (f.night.feels <= -12)
+    if (f.event === "한파" || f.night.feels <= -12)
         warnings.push("한파 주의");
+    if (f.night.temp <= -12)
+        warnings.push("동파 주의");
+    if (previous?.event === "포근" && f.night.temp < 0)
+        warnings.push("고드름 주의");
+    if (any((h) => h.sky === "짙은 안개" || h.wind === "눈보라"))
+        warnings.push("시야 주의");
+    if (f.day.feels <= -8)
+        warnings.push("장갑 챙길 것");
+    if (any((h) => h.fall === "비" || h.fall === "이슬비"))
+        warnings.push("우산 챙길 것");
+    if (f.snowCm >= 20)
+        warnings.push("지붕 눈 쌓임 주의");
     return warnings;
 }
-/** Today's forecast, following on from yesterday's (null on the first day). */
+/** The snow on the ground as shown: "적설 5cm", "쌓인 눈 5cm", or ankle-deep. */
+function snowText(cm) {
+    if (cm <= 0)
+        return "적설 없음";
+    if (cm >= 20)
+        return `발목까지 쌓임(${cm}cm)`;
+    return oneIn(2) ? `적설 ${cm}cm` : `쌓인 눈 ${cm}cm`;
+}
+/** Today's forecast, following on from the last one (null on the first day). */
 export function forecast(previous) {
-    const dayTemp = clamp(previous ? previous.day.temp + between(-2, 2) : between(-3, 4), -3, 4);
-    const nightTemp = clamp(Math.min(dayTemp - between(4, 8), dayTemp - 1), -10, -2);
-    const day = half(dayTemp, nextSky(previous?.night.sky ?? null));
-    const night = half(nightTemp, nextSky(day.sky));
+    const lastBase = previous ? (previous.baseDay ?? previous.day.temp) : null;
+    const baseDay = clamp(lastBase === null ? between(-6, 4) : lastBase + between(-3, 3), -8, 6);
+    // Now and then (one day in ten) a cold snap or a mild day.
+    const event = oneIn(10)
+        ? oneIn(2)
+            ? "한파"
+            : "포근"
+        : null;
+    const shift = event === "한파" ? -5 : event === "포근" ? 4 : 0;
+    const dayTemp = baseDay + shift;
+    const nightTemp = Math.min(clamp(baseDay - between(3, 9), -16, -1) + shift, dayTemp - 1);
+    const day = half(dayTemp, nextCloud(previous?.night.cloud ?? null), false, event);
+    const night = half(nightTemp, nextCloud(day.cloud), true, event);
     let snowCm = previous?.snowCm ?? 0;
     for (const h of [day, night])
         snowCm += SNOW_CM[h.fall];
     // A day above freezing melts some of it.
-    if (day.temp >= 3)
+    if (day.temp >= 5)
+        snowCm -= 4;
+    else if (day.temp >= 3)
         snowCm -= 2;
     else if (day.temp >= 1)
         snowCm -= 1;
     snowCm = clamp(snowCm, 0, 80);
-    const f = { day, night, snowCm };
-    return { ...f, warnings: warningsOf(f) };
+    const f = { baseDay, event, day, night, snowCm };
+    return {
+        ...f,
+        snowText: snowText(snowCm),
+        warnings: warningsOf(f, previous),
+    };
 }
 const degrees = (n) => `${n}°C`;
 /**
  * Items joined by " · ", each kept whole (no-break spaces inside), so a
- * line too long for a phone wraps between items, not inside "바람 조금 강함".
+ * line too long for a phone wraps between items, not inside "북서풍 조금 강함".
  */
-const items = (parts) => parts.map((part) => part.replaceAll(" ", "\u00a0")).join(" · ");
+const items = (parts) => parts.map((part) => part.replaceAll(" ", " ")).join(" · ");
 function line(label, h) {
     return items([
         `${label} ${degrees(h.temp)}(체감 ${degrees(h.feels)})`,
         h.sky,
-        h.fall,
-        h.wind,
+        h.fallText,
+        h.windText,
     ]);
 }
+/** The first line of the post (pages know the post by it). */
+export const WEATHER_TITLE = "[오늘의 날씨]";
 /**
- * The post: a title line, by day, by night, then the snow on the ground and
- * the warnings. Lines end in two spaces, Markdown's line break.
+ * The post, as a code block: a title line, by day, by night, then the snow
+ * on the ground and the warnings.
  */
 export function weatherText(f) {
-    const last = items([
-        f.snowCm > 0 ? `적설 ${f.snowCm}cm` : "적설 없음",
-        ...f.warnings,
-    ]);
-    return ["[오늘의 날씨]", line("낮", f.day), line("밤", f.night), last].join("  \n");
+    const last = items([f.snowText, ...f.warnings]);
+    return [
+        "```",
+        WEATHER_TITLE,
+        line("낮", f.day),
+        line("밤", f.night),
+        last,
+        "```",
+    ].join("\n");
 }
 /** A moment's Korean date, "YYYY-MM-DD". */
 const kstDay = (ms) => new Date(ms + KST).toISOString().slice(0, 10);
