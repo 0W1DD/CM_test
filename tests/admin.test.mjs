@@ -362,7 +362,12 @@ test("the site owner's look: 사용자 CSS and the _owner/ switch, in every page
   }
 
   // The files themselves are the site's, not the app's page.
-  for (const path of ["/_owner/style.css", "/_owner/script.js"])
+  for (const path of [
+    "/_owner/style.css",
+    "/_owner/script.js",
+    "/manifest.json",
+    "/icons/icon-512.png",
+  ])
     assert.equal(await site.route(path), null, path);
 
   // Cleared: the theme alone. Left out, a field keeps its value.
