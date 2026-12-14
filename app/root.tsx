@@ -40,12 +40,16 @@ const queryClient = new QueryClient({
 
 export function meta() {
   return [
-    { title: "커뮹!" },
+    { title: "크리스마스, 집" },
     { name: "description", content: "커뮹! 커뮤 플랫폼" },
+    { name: "theme-color", content: "#18211d" },
   ];
 }
 
 export const links: Route.LinksFunction = () => [
+  // Lets Chrome install the site as an app (public/manifest.json).
+  { rel: "manifest", href: "/manifest.json" },
+  { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
   {
     rel: "preconnect",
     href: "https://cdn.jsdelivr.net",
