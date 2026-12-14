@@ -40,7 +40,7 @@ const queryClient = new QueryClient({
 
 export function meta() {
   return [
-    { title: "커뮹!" },
+    { title: "크리스마스, 집" },
     { name: "description", content: "커뮹! 커뮤 플랫폼" },
     { name: "theme-color", content: "#18211d" },
   ];
