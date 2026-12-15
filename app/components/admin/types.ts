@@ -44,5 +44,6 @@ export interface CommunitySettings {
   mute_new_members: boolean;
   show_all_replies: boolean;
   bump_on_reply: boolean;
+  member_profiles: boolean;
   auto_approve: boolean;
 }

@@ -35,7 +35,17 @@ async function currentSettings(ctx: MutationCtx) {
 export async function update(ctx: MutationCtx, args: unknown) {
   await requireOwner(ctx);
   const current = await currentSettings(ctx);
-  await writeSettings(ctx, await settingsValuesOf(ctx, argsOf(args), current));
+  const a = argsOf(args);
+  await writeSettings(ctx, await settingsValuesOf(ctx, a, current));
+  // 멤버가 프로필 추가하기 (0032), written apart from the form's other
+  // columns as daily_weather is, so setting up still works before 0032.
+  if (a.member_profiles !== undefined) {
+    if (typeof a.member_profiles !== "boolean")
+      invalid(ctx, "멤버가 프로필 추가하기 값이 올바르지 않습니다.");
+    await ctx.sql`
+      UPDATE settings SET member_profiles = ${a.member_profiles ? 1 : 0}
+      WHERE id = 1`;
+  }
   return settingsJson(ctx, await settingsOf(ctx));
 }
 

@@ -19,6 +19,7 @@ export default function Settings() {
   const {
     isModerator,
     isOwner,
+    canAddProfiles,
     isLoading: instanceLoading,
   } = useCurrentInstance();
 
@@ -66,7 +67,7 @@ export default function Settings() {
       description: "여러 프로필을 생성하고 관리",
       icon: Users,
       href: "/settings/profiles",
-      requiresModeratorOrOwner: true,
+      requiresProfileAdding: true,
     },
     {
       title: "커뮤 테마 색상",
@@ -94,6 +95,7 @@ export default function Settings() {
   const settingsSections = allSettingsSections.filter((section) => {
     if (section.requiresOwner && !isOwner) return false;
     if (section.requiresModeratorOrOwner && !isModerator) return false;
+    if (section.requiresProfileAdding && !canAddProfiles) return false;
     return true;
   });
 

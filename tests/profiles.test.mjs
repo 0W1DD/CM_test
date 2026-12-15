@@ -67,6 +67,28 @@ test("only moderators and the owner create profiles, with unique usernames", asy
   assert.deepEqual(session.profiles.filter((p) => p.is_primary).map((p) => p.id), [made.id]);
 });
 
+test("with 멤버가 프로필 추가하기 on, every member adds their own profiles", async () => {
+  const { site } = await community();
+  const args = { name: "둘째", username: "alice_two" };
+  assert.equal((await site.query("me:session", null, as("m-alice"))).instance.member_profiles, false);
+  const on = await site.mutate("community:update", { member_profiles: true }, as("m-owner"));
+  assert.equal(on.member_profiles, true);
+  assert.equal((await site.query("me:session", null, as("m-alice"))).instance.member_profiles, true);
+  assert.equal(await refusal(site.mutate("profiles:create", args, as("m-stranger"))), "not_member");
+  const made = await site.mutate("profiles:create", args, as("m-alice"));
+  assert.equal(made.username, "alice_two");
+  assert.equal(made.primary, false);
+  const mine = (await site.query("me:session", null, as("m-alice"))).profiles.map((p) => p.username);
+  assert.deepEqual(mine.sort(), ["alice", "alice_two"]);
+  // Turned off again: members stop adding, and what they made stays.
+  await site.mutate("community:update", { member_profiles: false }, as("m-owner"));
+  assert.equal(
+    await refusal(site.mutate("profiles:create", { name: "셋째", username: "alice_three" }, as("m-alice"))),
+    "not_moderator",
+  );
+  assert.equal((await site.query("me:session", null, as("m-alice"))).profiles.length, 2);
+});
+
 test("owners update their profile and picture; admins cannot update", async () => {
   const { site, profiles } = await community();
   const picture = await image(site, "m-alice");
