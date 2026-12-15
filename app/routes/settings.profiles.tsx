@@ -30,11 +30,10 @@ export default function ProfilesManagement() {
   const {
     currentInstance: instanceData,
     isOwner,
-    isModerator,
+    canAddProfiles,
   } = useCurrentInstance();
 
   const isCommunityOwner = isOwner;
-  const isModeratorOrOwner = isModerator;
 
   const [showCreateProfileModal, setShowCreateProfileModal] = useState(false);
   const [deletingProfileId, setDeletingProfileId] = useState<string | null>(
@@ -115,7 +114,7 @@ export default function ProfilesManagement() {
   }
 
   // Check if user has permission to access profile management
-  if (!authLoading && instanceData && !isModeratorOrOwner) {
+  if (!authLoading && instanceData && !canAddProfiles) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="max-w-md mx-auto px-4">
@@ -124,7 +123,7 @@ export default function ProfilesManagement() {
               접근 권한 없음
             </h1>
             <p className="text-muted-foreground mb-4">
-              프로필 관리는 모더레이터 또는 소유자만 접근할 수 있습니다.
+              이 커뮤에서는 운영진만 프로필을 추가할 수 있습니다.
             </p>
             <Link to="/settings">
               <Button>설정으로 돌아가기</Button>
@@ -160,7 +159,7 @@ export default function ProfilesManagement() {
                     여러 프로필을 생성하고 관리해보세요
                   </p>
                 </div>
-                {isModeratorOrOwner && (
+                {canAddProfiles && (
                   <Button
                     variant="default"
                     className="flex items-center gap-2"
@@ -282,7 +281,7 @@ export default function ProfilesManagement() {
                       첫 번째 프로필을 만들어보세요!
                     </EmptyDescription>
                   </EmptyHeader>
-                  {isModeratorOrOwner && (
+                  {canAddProfiles && (
                     <Button onClick={() => setShowCreateProfileModal(true)}>
                       <Plus className="h-4 w-4 mr-2" />
                       프로필 만들기

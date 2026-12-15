@@ -20,6 +20,7 @@ interface Flags {
   mute_new_members: boolean;
   show_all_replies: boolean;
   bump_on_reply: boolean;
+  member_profiles: boolean;
   auto_approve: boolean;
 }
 
@@ -178,6 +179,7 @@ export function SettingsForm({
     mute: useId(),
     replies: useId(),
     bump: useId(),
+    profiles: useId(),
     auto: useId(),
     gate: useId(),
   };
@@ -191,6 +193,7 @@ export function SettingsForm({
     mute_new_members: initial?.mute_new_members ?? false,
     show_all_replies: initial?.show_all_replies ?? false,
     bump_on_reply: initial?.bump_on_reply ?? false,
+    member_profiles: initial?.member_profiles ?? false,
     auto_approve: initial?.auto_approve ?? false,
   });
   const date = (value: string | null | undefined) =>
@@ -248,6 +251,7 @@ export function SettingsForm({
         mute_new_members: flags.mute_new_members,
         show_all_replies: flags.show_all_replies,
         bump_on_reply: flags.bump_on_reply,
+        member_profiles: flags.member_profiles,
         auto_approve: flags.auto_approve,
         ...(banner.id !== undefined ? { banner_image_id: banner.id } : {}),
         gate_html: gateHtml.trim() ? gateHtml : null,
@@ -403,6 +407,13 @@ export function SettingsForm({
         onChange={flag("auto_approve")}
         label="가입 신청 자동 승인"
         description="가입 신청이 들어오면 운영자의 검토 없이 바로 승인합니다."
+      />
+      <Check
+        id={ids.profiles}
+        checked={flags.member_profiles}
+        onChange={flag("member_profiles")}
+        label="멤버가 프로필 추가하기"
+        description="운영진이 아닌 멤버도 설정의 멀티 프로필 관리에서 프로필을 직접 만들 수 있습니다. 한 사람이 여러 캐릭터로 활동하는 커뮤에서 켜 주세요. 끄면 운영진만 만들 수 있고, 이미 만든 프로필은 그대로 남습니다."
       />
 
       <Separator className="my-6" />

@@ -43,6 +43,7 @@ export async function session(ctx) {
             minimum_birth_year: settings?.minimum_birth_year ?? null,
             show_all_replies: settings?.show_all_replies === 1,
             bump_on_reply: settings?.bump_on_reply === 1,
+            member_profiles: settings?.member_profiles === 1,
             slug: slugOf(ctx),
         },
         profiles: membership ? await myProfiles(ctx, ctx.member.id) : [],

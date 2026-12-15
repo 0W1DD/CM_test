@@ -31,6 +31,8 @@ export function useCurrentInstance() {
   const currentInstance = session.data?.instance ?? null;
   const instance = currentInstance ?? publicInstance.data ?? null;
   const role = currentInstance?.role ?? null;
+  const isModerator =
+    role === "moderator" || role === "owner" || role === "co_owner";
 
   return {
     currentInstance,
@@ -41,8 +43,11 @@ export function useCurrentInstance() {
     // community over and changing the owner stay the owner's.
     isOwner: role === "owner" || role === "co_owner",
     isRealOwner: role === "owner",
-    isModerator:
-      role === "moderator" || role === "owner" || role === "co_owner",
+    isModerator,
+    // Who may add profiles (profiles:create): staff, and every member where
+    // the owner turned on 멤버가 프로필 추가하기.
+    canAddProfiles:
+      isModerator || (role !== null && !!currentInstance?.member_profiles),
     showAllReplies: currentInstance?.show_all_replies ?? false,
     themeKeyColor: instance?.theme_key_color ?? null,
     // The site owner's own look: 사용자 CSS and the /_owner/ files, once the

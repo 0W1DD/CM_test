@@ -4,15 +4,18 @@
 // heartbeat.
 import {
   actingProfile,
+  isStaff,
+  requireMembership,
   requireOwner,
-  requireStaff,
 } from "../modules/access.js";
+import { settingsOf } from "../modules/community.js";
 import {
   argsOf,
+  denied,
+  id,
   invalid,
   iso,
   type MutationCtx,
-  id,
   text,
   uuidv7,
 } from "../modules/core.js";
@@ -78,10 +81,17 @@ async function clearPrimary(ctx: MutationCtx, member: string) {
 
 /**
  * Another profile for the calling member, active at once (commung's POST
- * /profiles: moderators and the owner).
+ * /profiles): moderators and the owner, and every member where the owner
+ * lets members make their own (`member_profiles`).
  */
 export async function create(ctx: MutationCtx, args: unknown) {
-  const membership = await requireStaff(ctx);
+  const membership = await requireMembership(ctx);
+  if (!isStaff(membership) && (await settingsOf(ctx))?.member_profiles !== 1)
+    denied(
+      ctx,
+      "이 커뮤에서는 운영진만 프로필을 추가할 수 있습니다.",
+      "not_moderator",
+    );
   const a = argsOf(args);
   const name = text(ctx, a.name, "이름", { max: 100 });
   const username = usernameOf(ctx, a.username);

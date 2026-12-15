@@ -13,6 +13,8 @@ export interface Settings {
   mute_new_members: number;
   show_all_replies: number;
   bump_on_reply: number;
+  /** Whether members who are not staff may make more profiles (profiles:create). */
+  member_profiles: number;
   /** Whether the community bot posts the weather every morning (modules/weather.ts). */
   daily_weather: number;
   auto_approve: number;
@@ -77,6 +79,7 @@ export function settingsJson(ctx: Ctx, settings: Settings | null) {
     mute_new_members: bool(settings?.mute_new_members),
     show_all_replies: bool(settings?.show_all_replies),
     bump_on_reply: bool(settings?.bump_on_reply),
+    member_profiles: bool(settings?.member_profiles),
     auto_approve: bool(settings?.auto_approve),
     banner_image_id: settings?.banner_image_id ?? null,
     gate_image_id: settings?.gate_image_id ?? null,

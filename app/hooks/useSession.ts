@@ -23,6 +23,8 @@ export interface SessionInstance {
   minimum_birth_year: number | null;
   show_all_replies: boolean;
   bump_on_reply: boolean;
+  /** Whether members who are not staff may add profiles themselves. */
+  member_profiles: boolean;
 }
 
 /** The signed-in member as the site's code sees them (`me:session`). */

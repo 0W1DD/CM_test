@@ -45,6 +45,7 @@ export function settingsJson(ctx, settings) {
         mute_new_members: bool(settings?.mute_new_members),
         show_all_replies: bool(settings?.show_all_replies),
         bump_on_reply: bool(settings?.bump_on_reply),
+        member_profiles: bool(settings?.member_profiles),
         auto_approve: bool(settings?.auto_approve),
         banner_image_id: settings?.banner_image_id ?? null,
         gate_image_id: settings?.gate_image_id ?? null,
