@@ -344,7 +344,7 @@ button:active,
   );
 }
 /* Where the browser knows a line's height, the text itself fades out under
-   the button instead, so it sits on whatever the post's background is (the
+   the button instead (only on a post that is cut, where the button is), so it sits on whatever the post's background is (the
    announcements' gradient, an owner's own colours) with no box of its own. */
 @supports (height: 1lh) {
   .post-body-folded {
