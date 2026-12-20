@@ -169,7 +169,7 @@ export function PostCardContent({
         {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
         <div
           ref={bodyRef}
-          className={`post-body prose${folded ? " post-body-folded" : ""}${weather ? " post-weather" : ""} dark:prose-invert ${
+          className={`post-body prose${folded && overflowing ? " post-body-folded" : ""}${weather ? " post-weather" : ""} dark:prose-invert ${
             isReply ? "prose-sm text-[14px]" : "prose-sm text-[15px]"
           } max-w-none text-foreground leading-relaxed`}
           // biome-ignore lint/security/noDangerouslySetInnerHtml: sanitized html
