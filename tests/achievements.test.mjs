@@ -38,12 +38,13 @@ test("tiers are reached from what is recorded, once, with coins and the third ti
   assert.ok(earned.tiers[0].reached_at);
   assert.equal(earned.tiers[1].reached_at, null);
   assert.equal(list.find((a) => a.key === "streak").progress, 30);
-  // Later tiers' goals and titles stay secret; the cookie one is hidden.
+  // Later tiers' goals and titles stay secret; the cookie and Christmas
+  // ones are hidden.
   assert.deepEqual(earned.tiers.map((t) => t.goal), [50, 200, null]);
   assert.equal(earned.badge, null);
   assert.equal(list.find((a) => a.key === "streak").badge.name, "개근상");
   assert.ok(!list.some((a) => a.key === "cookies"));
-  assert.equal(list.filter((a) => a.hidden).length, 1);
+  assert.equal(list.filter((a) => a.hidden).length, 2);
 
   // The title is hers and shows by her name.
   const featured = await site.query("badges:featured", null, as("m-bob"));
@@ -74,39 +75,39 @@ test("a nickname colour pass colours the name for a week, used at once", async (
   assert.equal(colors[profiles.alice], undefined);
 });
 
-test("on Christmas Day from 09:00, coming by gives every profile of the member the ✦ badge once", async () => {
+test("the hidden \"메리 크리스마스\": on Christmas Day from 09:00, once, for each of the member's profiles", async () => {
   const { site, profiles } = await withCoin();
   const second = addProfile(site, "m-alice", "alice2", { primary: false });
+  const BADGE = "01900000-0000-7000-8000-000000001225";
   const KST = (t) => Date.parse(`${t}+09:00`);
   const check = (profile, member) => site.mutate("achievements:check", { profile_id: profile }, as(member));
-  const held = (profile) =>
-    site.rows("SELECT featured FROM profile_badges WHERE profile_id = ? AND badge_id = '01900000-0000-7000-8000-000000001225'", profile);
+  const christmas = (reached) => reached.filter((r) => r.key === "christmas");
+  const held = (profile) => site.rows("SELECT featured FROM profile_badges WHERE profile_id = ? AND badge_id = ?", profile, BADGE);
+  const list = (profile) => site.query("achievements:list", { profile_id: profile }, as("m-alice"));
+  // Hidden before.
+  assert.equal((await list(profiles.alice)).find((a) => a.key === "christmas"), undefined);
   site.now = KST("2026-12-25T08:59:59");
-  assert.equal((await check(profiles.alice, "m-alice")).christmas, null);
-  assert.deepEqual(held(profiles.alice), []);
-  // Bob already shows another badge: he gets it without it taking that place.
-  const other = await site.mutate("badges:create", { name: "다른 뱃지", emoji: "⭐" }, as("m-owner"));
-  await site.mutate("badges:setHolders", { badge_id: other.id, profile_ids: [profiles.bob] }, as("m-owner"));
+  assert.deepEqual(christmas((await check(profiles.alice, "m-alice")).reached), []);
   site.now = KST("2026-12-25T09:00:00");
-  const badge = { name: "메리 크리스마스", emoji: "✦" };
-  const first = await check(profiles.alice, "m-alice");
-  assert.deepEqual(first.christmas, badge);
-  assert.deepEqual(first.reached, []);
-  // Both of Alice's profiles have it, shown by their names; not Bob yet.
+  const { reached } = await check(profiles.alice, "m-alice");
+  assert.deepEqual(christmas(reached), [
+    { key: "christmas", name: "메리 크리스마스", tier: 1, tier_name: "", coins: 10, badge: { name: "메리 크리스마스", emoji: "✦" } },
+  ]);
+  // Alice's other profile reached it too, without a card of its own; Bob not.
   assert.deepEqual(held(profiles.alice), [{ featured: 1 }]);
   assert.deepEqual(held(second), [{ featured: 1 }]);
   assert.deepEqual(held(profiles.bob), []);
-  // Answered again all day (the site shows it once per browser), not given twice.
-  assert.deepEqual((await check(second, "m-alice")).christmas, badge);
-  assert.equal(site.rows("SELECT count(*) AS n FROM profile_badges WHERE badge_id = '01900000-0000-7000-8000-000000001225'")[0].n, 2);
-  site.now = KST("2026-12-25T23:59:59");
-  assert.deepEqual((await check(profiles.bob, "m-bob")).christmas, badge);
-  assert.deepEqual(held(profiles.bob), [{ featured: 0 }]);
-  // The day after, nothing.
+  assert.deepEqual(christmas((await check(second, "m-alice")).reached), []);
+  assert.deepEqual(christmas((await check(profiles.alice, "m-alice")).reached), []);
+  const shown = (await list(second)).find((a) => a.key === "christmas");
+  assert.equal(shown.condition, "진짜 크리스마스에 접속하기");
+  assert.deepEqual(shown.badge, { name: "메리 크리스마스", emoji: "✦" });
+  assert.equal(shown.tiers.length, 1);
+  const reasons = site.rows("SELECT reason, currency_delta FROM shop_transactions WHERE profile_id = ? AND reason LIKE '업적 보상%'", second);
+  assert.deepEqual(reasons.map((r) => ({ ...r })), [{ reason: "업적 보상: 메리 크리스마스", currency_delta: 10 }]);
+  // The day after, nothing; another year's Christmas would do.
   site.now = KST("2026-12-26T00:00:00");
-  assert.equal((await check(profiles.alice, "m-alice")).christmas, null);
-  // The staff removed the badge: nothing, no error.
-  site.now = KST("2026-12-25T12:00:00");
-  site.run("DELETE FROM badges WHERE id = '01900000-0000-7000-8000-000000001225'");
-  assert.equal((await check(profiles.bob, "m-bob")).christmas, null);
+  assert.deepEqual(christmas((await check(profiles.bob, "m-bob")).reached), []);
+  site.now = KST("2027-12-25T21:00:00");
+  assert.equal(christmas((await check(profiles.bob, "m-bob")).reached).length, 1);
 });

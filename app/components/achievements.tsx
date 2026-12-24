@@ -5,23 +5,19 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock, Trophy } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChristmasGift } from "~/components/christmas-gift";
 import { useAuth } from "~/hooks/useAuth";
 import { MUTATED, mutate, query } from "~/lib/naru";
 
 const TIER = ["Ⅰ", "Ⅱ", "Ⅲ"];
 
-interface Badge {
-  name: string;
-  emoji: string;
-}
-
 interface Reached {
   key: string;
   name: string;
   tier: number;
+  /** "Ⅱ", or "" for an achievement of one tier. */
+  tier_name?: string;
   coins: number;
-  badge: Badge | null;
+  badge: { name: string; emoji: string } | null;
 }
 
 export interface AchievementRow {
@@ -30,6 +26,7 @@ export interface AchievementRow {
   name: string | null;
   hidden: boolean;
   unit: string;
+  condition?: string;
   progress: number;
   tiers: {
     tier: number;
@@ -52,8 +49,6 @@ export function AchievementWatcher() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The cards still to show; the first is on screen.
   const [queue, setQueue] = useState<Reached[]>([]);
-  // The Christmas badge, while the acting profile holds it on the day.
-  const [christmas, setChristmas] = useState<Badge | null>(null);
   const next = useCallback(() => setQueue((q) => q.slice(1)), []);
 
   useEffect(() => {
@@ -61,15 +56,10 @@ export function AchievementWatcher() {
     const run = async () => {
       let reached: Reached[];
       try {
-        let gift: Badge | null;
-        ({ reached, christmas: gift } = await mutate<{
-          reached: Reached[];
-          christmas: Badge | null;
-        }>("achievements:check", { profile_id: profileId }));
-        if (gift) {
-          setChristmas(gift);
-          queryClient.invalidateQueries({ queryKey: ["badges"] });
-        }
+        ({ reached } = await mutate<{ reached: Reached[] }>(
+          "achievements:check",
+          { profile_id: profileId },
+        ));
       } catch {
         return; // not signed in, or the profile not active yet
       }
@@ -92,18 +82,13 @@ export function AchievementWatcher() {
   }, [profileId, queryClient]);
 
   const shown = queue[0];
-  return (
-    <>
-      {christmas && <ChristmasGift badge={christmas} />}
-      {shown && (
-        <AchievementCard
-          key={`${shown.key}:${shown.tier}`}
-          reached={shown}
-          onDone={next}
-        />
-      )}
-    </>
-  );
+  return shown ? (
+    <AchievementCard
+      key={`${shown.key}:${shown.tier}`}
+      reached={shown}
+      onDone={next}
+    />
+  ) : null;
 }
 
 const CARD_MS = 5200;
@@ -134,11 +119,11 @@ function AchievementCard({
       <span className="min-w-0 text-left">
         <span className="block text-[11px] text-[#8f98a0]">업적 달성!</span>
         <span className="block truncate font-semibold text-white">
-          {r.name} {TIER[r.tier - 1]}
+          {r.name} {r.tier_name ?? TIER[r.tier - 1]}
         </span>
         <span className="block text-xs text-[#acb2b8]">
           {r.coins > 0 && `코인 +${r.coins}`}
-          {r.badge && ` · 뱃지 「${r.badge.name}」`}
+          {r.badge && `${r.coins > 0 ? " · " : ""}뱃지 「${r.badge.name}」`}
         </span>
       </span>
     </button>
@@ -222,10 +207,13 @@ export function AchievementsTab() {
                         : undefined
                     }
                   >
-                    {TIER[t.tier - 1]}{" "}
-                    {t.goal === null
-                      ? "???"
-                      : `${t.goal.toLocaleString()}${a.unit}`}
+                    {a.tiers.length === 1
+                      ? a.condition
+                      : `${TIER[t.tier - 1]} ${
+                          t.goal === null
+                            ? "???"
+                            : `${t.goal.toLocaleString()}${a.unit}`
+                        }`}
                   </span>
                 ))}
                 {a.badge ? (

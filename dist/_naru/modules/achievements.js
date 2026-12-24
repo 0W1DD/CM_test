@@ -1,4 +1,5 @@
 import { coinCurrency } from "./events.js";
+import { KST } from "./kst.js";
 import { grantCurrency } from "./shop.js";
 export const ACHIEVEMENTS = [
     {
@@ -58,9 +59,32 @@ export const ACHIEVEMENTS = [
         goals: [3, 10, 30],
         hidden: true,
     },
+    {
+        key: "christmas",
+        name: "메리 크리스마스",
+        condition: "진짜 크리스마스에 접속하기",
+        unit: "",
+        goals: [1],
+        coins: [10],
+        hidden: true,
+    },
 ];
 export const TIER_COINS = [2, 5, 10];
 export const TIER_NAMES = ["Ⅰ", "Ⅱ", "Ⅲ"];
+const achievementOf = (key) => ACHIEVEMENTS.find((a) => a.key === key);
+/** A tier's coins. */
+export const tierCoins = (key, tier) => (achievementOf(key)?.coins ?? TIER_COINS)[tier - 1] ?? 0;
+/** "Ⅱ", or nothing for an achievement of one tier. */
+export const tierName = (key, tier) => achievementOf(key)?.goals.length === 1 ? "" : (TIER_NAMES[tier - 1] ?? "");
+/** The tier that gives the badge: the last. */
+const badgeTier = (key) => achievementOf(key)?.goals.length ?? 3;
+/** Christmas Day in Korea from 09:00, any year ("메리 크리스마스"). */
+export function isChristmas(ms) {
+    const kst = new Date(ms + KST);
+    return (kst.getUTCMonth() === 11 &&
+        kst.getUTCDate() === 25 &&
+        kst.getUTCHours() >= 9);
+}
 /** Coins the achievements give start their reason with this, and are not
  * counted toward "난 부자가 될거야". */
 export const REWARD_REASON = "업적 보상";
@@ -104,7 +128,11 @@ export async function progressOf(ctx, profileId) {
          AND (i.name LIKE '%쿠키%' OR i.name LIKE '%과자%')) AS cookies`;
     const { rows: days } = await ctx.sql `
     SELECT day FROM attendance WHERE profile_id = ${profileId} ORDER BY day`;
-    return { ...rows[0], streak: longestRun(days.map((d) => d.day)) };
+    return {
+        ...rows[0],
+        streak: longestRun(days.map((d) => d.day)),
+        christmas: isChristmas(ctx.now) ? 1 : 0,
+    };
 }
 /** The tiers a profile has reached, as "key:tier". */
 export async function reachedOf(ctx, profileId) {
@@ -114,14 +142,15 @@ export async function reachedOf(ctx, profileId) {
     return new Map(rows.map((r) => [`${r.achievement}:${r.tier}`, r.reached_at]));
 }
 /**
- * Grants a profile every tier it has newly reached: the tiers, their coins
- * in one grant, and the third tiers' badges. Answers what was new.
+ * Grants a profile every tier it has newly reached (of the achievement
+ * `only`, if given): the tiers, their coins in one grant, and the last
+ * tiers' badges. Answers what was new.
  */
-export async function check(ctx, profileId, actor) {
+export async function check(ctx, profileId, actor, only) {
     const progress = await progressOf(ctx, profileId);
     const reached = await reachedOf(ctx, profileId);
     const fresh = [];
-    for (const a of ACHIEVEMENTS)
+    for (const a of ACHIEVEMENTS.filter((a) => !only || a.key === only))
         a.goals.forEach((goal, i) => {
             if ((progress[a.key] ?? 0) >= goal && !reached.has(`${a.key}:${i + 1}`))
                 fresh.push({ key: a.key, name: a.name, tier: i + 1 });
@@ -136,17 +165,19 @@ export async function check(ctx, profileId, actor) {
     if (!changes)
         return [];
     const coin = await coinCurrency(ctx);
-    const coins = fresh.reduce((sum, f) => sum + TIER_COINS[f.tier - 1], 0);
-    if (coin)
+    const coins = fresh.reduce((sum, f) => sum + tierCoins(f.key, f.tier), 0);
+    if (coin && coins > 0)
         await grantCurrency(ctx, {
             profileId,
             currencyId: coin.id,
             amount: coins,
             source: "owner_grant",
             actor,
-            reason: `${REWARD_REASON}: ${fresh.map((f) => `${f.name} ${TIER_NAMES[f.tier - 1]}`).join(", ")}`.slice(0, 500),
+            reason: `${REWARD_REASON}: ${fresh.map((f) => `${f.name} ${tierName(f.key, f.tier)}`.trim()).join(", ")}`.slice(0, 500),
         });
-    const tops = fresh.filter((f) => f.tier === 3).map((f) => f.key);
+    const tops = fresh
+        .filter((f) => f.tier === badgeTier(f.key))
+        .map((f) => f.key);
     const badges = new Map();
     if (tops.length) {
         const list = JSON.stringify(tops);
@@ -165,8 +196,9 @@ export async function check(ctx, profileId, actor) {
     }
     return fresh.map((f) => ({
         ...f,
-        coins: coin ? TIER_COINS[f.tier - 1] : 0,
-        badge: f.tier === 3 ? (badges.get(f.key) ?? null) : null,
+        tier_name: tierName(f.key, f.tier),
+        coins: coin ? tierCoins(f.key, f.tier) : 0,
+        badge: f.tier === badgeTier(f.key) ? (badges.get(f.key) ?? null) : null,
     }));
 }
 /** Every achievement, with a profile's progress and the tiers it reached. */
@@ -189,7 +221,7 @@ export async function listFor(ctx, profileId) {
                 tiers: a.goals.map((_, i) => ({
                     tier: i + 1,
                     goal: null,
-                    coins: TIER_COINS[i],
+                    coins: tierCoins(a.key, i + 1),
                     reached_at: null,
                 })),
                 badge: null,
@@ -201,14 +233,16 @@ export async function listFor(ctx, profileId) {
             name: a.name,
             hidden: false,
             unit: a.unit,
+            /** Shown in place of the tiers' goals for an achievement of one tier. */
+            condition: a.condition,
             progress: progress[a.key] ?? 0,
             tiers: a.goals.map((goal, i) => ({
                 tier: i + 1,
                 goal: next === -1 || i <= next ? goal : null,
-                coins: TIER_COINS[i],
+                coins: tierCoins(a.key, i + 1),
                 reached_at: at[i] === undefined ? null : new Date(at[i]).toISOString(),
             })),
-            badge: badge && at[2] !== undefined
+            badge: badge && at[a.goals.length - 1] !== undefined
                 ? { name: badge.name, emoji: badge.emoji }
                 : null,
         };
