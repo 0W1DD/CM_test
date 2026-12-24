@@ -9,6 +9,7 @@ import {
   ScrollRestoration,
 } from "react-router";
 import { AppLayout } from "~/components/app-layout";
+import { BackgroundPhoto } from "~/components/background-photo";
 import { Campfire } from "~/components/campfire";
 import { AchievementWatcher } from "~/components/achievements";
 import { CarolDock } from "~/components/carol-player";
@@ -23,7 +24,6 @@ import { UpdateNotifier } from "~/components/update-notifier";
 import { CurrentProfileProvider } from "~/providers/CurrentProfileProvider";
 import type { Route } from "./+types/root";
 import "./app.css";
-import bgForest from "./assets/bg-forest.webp";
 
 // Create a client
 const queryClient = new QueryClient({
@@ -78,13 +78,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        <div
-          className="bg-photo"
-          aria-hidden
-          style={{
-            backgroundImage: `linear-gradient(color-mix(in srgb, var(--ground) 18%, transparent), color-mix(in srgb, var(--ground) 18%, transparent)), url(${bgForest})`,
-          }}
-        />
+        <BackgroundPhoto />
         <Snowfall />
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           {children}
