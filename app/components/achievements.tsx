@@ -5,19 +5,23 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock, Trophy } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ChristmasGift } from "~/components/christmas-gift";
 import { useAuth } from "~/hooks/useAuth";
 import { MUTATED, mutate, query } from "~/lib/naru";
 
 const TIER = ["Ⅰ", "Ⅱ", "Ⅲ"];
 
+interface Badge {
+  name: string;
+  emoji: string;
+}
+
 interface Reached {
   key: string;
-  /** The card's first line; "업적 달성!" when left out. */
-  label?: string;
   name: string;
   tier: number;
   coins: number;
-  badge: { name: string; emoji: string } | null;
+  badge: Badge | null;
 }
 
 export interface AchievementRow {
@@ -48,6 +52,8 @@ export function AchievementWatcher() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The cards still to show; the first is on screen.
   const [queue, setQueue] = useState<Reached[]>([]);
+  // The Christmas badge, while the acting profile holds it on the day.
+  const [christmas, setChristmas] = useState<Badge | null>(null);
   const next = useCallback(() => setQueue((q) => q.slice(1)), []);
 
   useEffect(() => {
@@ -55,10 +61,15 @@ export function AchievementWatcher() {
     const run = async () => {
       let reached: Reached[];
       try {
-        ({ reached } = await mutate<{ reached: Reached[] }>(
-          "achievements:check",
-          { profile_id: profileId },
-        ));
+        let gift: Badge | null;
+        ({ reached, christmas: gift } = await mutate<{
+          reached: Reached[];
+          christmas: Badge | null;
+        }>("achievements:check", { profile_id: profileId }));
+        if (gift) {
+          setChristmas(gift);
+          queryClient.invalidateQueries({ queryKey: ["badges"] });
+        }
       } catch {
         return; // not signed in, or the profile not active yet
       }
@@ -81,13 +92,18 @@ export function AchievementWatcher() {
   }, [profileId, queryClient]);
 
   const shown = queue[0];
-  return shown ? (
-    <AchievementCard
-      key={`${shown.key}:${shown.tier}`}
-      reached={shown}
-      onDone={next}
-    />
-  ) : null;
+  return (
+    <>
+      {christmas && <ChristmasGift badge={christmas} />}
+      {shown && (
+        <AchievementCard
+          key={`${shown.key}:${shown.tier}`}
+          reached={shown}
+          onDone={next}
+        />
+      )}
+    </>
+  );
 }
 
 const CARD_MS = 5200;
@@ -116,15 +132,13 @@ function AchievementCard({
         {r.badge?.emoji ?? "🏆"}
       </span>
       <span className="min-w-0 text-left">
-        <span className="block text-[11px] text-[#8f98a0]">
-          {r.label ?? "업적 달성!"}
-        </span>
+        <span className="block text-[11px] text-[#8f98a0]">업적 달성!</span>
         <span className="block truncate font-semibold text-white">
-          {r.name} {TIER[r.tier - 1] ?? ""}
+          {r.name} {TIER[r.tier - 1]}
         </span>
         <span className="block text-xs text-[#acb2b8]">
           {r.coins > 0 && `코인 +${r.coins}`}
-          {r.badge && `${r.coins > 0 ? " · " : ""}뱃지 「${r.badge.name}」`}
+          {r.badge && ` · 뱃지 「${r.badge.name}」`}
         </span>
       </span>
     </button>

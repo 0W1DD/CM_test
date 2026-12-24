@@ -150,13 +150,15 @@ function Confetti({ burst }: { burst: number }) {
   );
 }
 
-/** The gifts themselves, on a Christmas card. */
+/** The gifts themselves (or `content` in their place), on a Christmas card. */
 function GiftCard({
   gifts,
+  content,
   onClose,
   className = "",
 }: {
   gifts: EventsStatus["received"]["gifts"];
+  content?: ReactNode;
   onClose: () => void;
   className?: string;
 }) {
@@ -165,25 +167,29 @@ function GiftCard({
       className={`bg-announce rounded-2xl border-l-4 shadow-marsh-lg ${className}`}
     >
       <div className="max-h-[70vh] space-y-4 overflow-y-auto px-5 pb-5 pt-6">
-        {gifts.map((gift, i) => (
-          <div
-            // biome-ignore lint/suspicious/noArrayIndexKey: one card per giver
-            key={i}
-            className="space-y-2"
-          >
-            <p className="font-semibold">
-              🎁 {gift.giver?.name ?? "알 수 없음"}님이 보낸 선물
-            </p>
-            <GiftContent content={gift.content} images={gift.images} />
-          </div>
-        ))}
-        <p className="text-xs text-[var(--muted-foreground)]">
-          선물은{" "}
-          <Link to="/events" onClick={onClose} className="underline">
-            이벤트
-          </Link>{" "}
-          탭에서 다시 볼 수 있습니다.
-        </p>
+        {content}
+        {!content &&
+          gifts.map((gift, i) => (
+            <div
+              // biome-ignore lint/suspicious/noArrayIndexKey: one card per giver
+              key={i}
+              className="space-y-2"
+            >
+              <p className="font-semibold">
+                🎁 {gift.giver?.name ?? "알 수 없음"}님이 보낸 선물
+              </p>
+              <GiftContent content={gift.content} images={gift.images} />
+            </div>
+          ))}
+        {!content && (
+          <p className="text-xs text-[var(--muted-foreground)]">
+            선물은{" "}
+            <Link to="/events" onClick={onClose} className="underline">
+              이벤트
+            </Link>{" "}
+            탭에서 다시 볼 수 있습니다.
+          </p>
+        )}
       </div>
     </div>
   );
@@ -268,14 +274,17 @@ type Phase = "closed" | "opening" | "open";
 
 /**
  * The darkened page and the gift arriving in `style`: pressed, it opens
- * (a moment of its own animation, with confetti) onto the gift card.
+ * (a moment of its own animation, with confetti) onto the gift card: the
+ * gifts, or `content` in their place (the Christmas badge, christmas-gift).
  */
 export function GiftArrivalOverlay({
   gifts,
+  content,
   onClose: close,
   style = ARRIVAL_STYLE,
 }: {
   gifts: EventsStatus["received"]["gifts"];
+  content?: ReactNode;
   onClose: () => void;
   style?: ArrivalStyle;
 }) {
@@ -331,13 +340,20 @@ export function GiftArrivalOverlay({
             </span>
           </button>
           <div className="gift-face gift-back" aria-hidden={phase === "closed"}>
-            <GiftCard gifts={gifts} onClose={close} />
+            <GiftCard gifts={gifts} content={content} onClose={close} />
           </div>
         </div>
       </div>
     );
   else if (phase === "open")
-    stage = <GiftCard gifts={gifts} onClose={close} className="gift-rise" />;
+    stage = (
+      <GiftCard
+        gifts={gifts}
+        content={content}
+        onClose={close}
+        className="gift-rise"
+      />
+    );
   else
     stage = (
       <button

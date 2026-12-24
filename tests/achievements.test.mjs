@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { as, community, refusal } from "./helpers.mjs";
+import { addProfile, as, community, refusal } from "./helpers.mjs";
 
 const NOW = Date.parse("2026-11-02T01:00:00Z");
 
@@ -74,33 +74,39 @@ test("a nickname colour pass colours the name for a week, used at once", async (
   assert.equal(colors[profiles.alice], undefined);
 });
 
-test("on Christmas Day from 09:00, coming by gives the ✦ badge once, shown when it is the only one", async () => {
+test("on Christmas Day from 09:00, coming by gives every profile of the member the ✦ badge once", async () => {
   const { site, profiles } = await withCoin();
+  const second = addProfile(site, "m-alice", "alice2", { primary: false });
   const KST = (t) => Date.parse(`${t}+09:00`);
-  const check = (who) => site.mutate("achievements:check", { profile_id: profiles[who] }, as(`m-${who}`));
-  const held = (who) =>
-    site.rows("SELECT featured FROM profile_badges WHERE profile_id = ? AND badge_id = '01900000-0000-7000-8000-000000001225'", profiles[who]);
+  const check = (profile, member) => site.mutate("achievements:check", { profile_id: profile }, as(member));
+  const held = (profile) =>
+    site.rows("SELECT featured FROM profile_badges WHERE profile_id = ? AND badge_id = '01900000-0000-7000-8000-000000001225'", profile);
   site.now = KST("2026-12-25T08:59:59");
-  assert.deepEqual((await check("alice")).reached, []);
-  site.now = KST("2026-12-25T09:00:00");
-  const [card] = (await check("alice")).reached;
-  assert.equal(card.key, "christmas");
-  assert.equal(card.label, "산타가 다녀갔어요!");
-  assert.deepEqual(card.badge, { name: "메리 크리스마스", emoji: "✦" });
-  assert.deepEqual(held("alice"), [{ featured: 1 }]);
-  assert.deepEqual((await check("alice")).reached, []);
+  assert.equal((await check(profiles.alice, "m-alice")).christmas, null);
+  assert.deepEqual(held(profiles.alice), []);
   // Bob already shows another badge: he gets it without it taking that place.
   const other = await site.mutate("badges:create", { name: "다른 뱃지", emoji: "⭐" }, as("m-owner"));
   await site.mutate("badges:setHolders", { badge_id: other.id, profile_ids: [profiles.bob] }, as("m-owner"));
+  site.now = KST("2026-12-25T09:00:00");
+  const badge = { name: "메리 크리스마스", emoji: "✦" };
+  const first = await check(profiles.alice, "m-alice");
+  assert.deepEqual(first.christmas, badge);
+  assert.deepEqual(first.reached, []);
+  // Both of Alice's profiles have it, shown by their names; not Bob yet.
+  assert.deepEqual(held(profiles.alice), [{ featured: 1 }]);
+  assert.deepEqual(held(second), [{ featured: 1 }]);
+  assert.deepEqual(held(profiles.bob), []);
+  // Answered again all day (the site shows it once per browser), not given twice.
+  assert.deepEqual((await check(second, "m-alice")).christmas, badge);
+  assert.equal(site.rows("SELECT count(*) AS n FROM profile_badges WHERE badge_id = '01900000-0000-7000-8000-000000001225'")[0].n, 2);
   site.now = KST("2026-12-25T23:59:59");
-  assert.equal((await check("bob")).reached[0].key, "christmas");
-  assert.equal(held("bob")[0].featured, 0);
+  assert.deepEqual((await check(profiles.bob, "m-bob")).christmas, badge);
+  assert.deepEqual(held(profiles.bob), [{ featured: 0 }]);
   // The day after, nothing.
-  site.run("DELETE FROM profile_badges WHERE profile_id = ?", profiles.bob);
   site.now = KST("2026-12-26T00:00:00");
-  assert.deepEqual((await check("bob")).reached, []);
-  // The staff removed the badge: no card, no error.
+  assert.equal((await check(profiles.alice, "m-alice")).christmas, null);
+  // The staff removed the badge: nothing, no error.
   site.now = KST("2026-12-25T12:00:00");
   site.run("DELETE FROM badges WHERE id = '01900000-0000-7000-8000-000000001225'");
-  assert.deepEqual((await check("bob")).reached, []);
+  assert.equal((await check(profiles.bob, "m-bob")).christmas, null);
 });
