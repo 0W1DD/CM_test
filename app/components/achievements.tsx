@@ -12,6 +12,8 @@ const TIER = ["Ⅰ", "Ⅱ", "Ⅲ"];
 
 interface Reached {
   key: string;
+  /** The card's first line; "업적 달성!" when left out. */
+  label?: string;
   name: string;
   tier: number;
   coins: number;
@@ -114,13 +116,15 @@ function AchievementCard({
         {r.badge?.emoji ?? "🏆"}
       </span>
       <span className="min-w-0 text-left">
-        <span className="block text-[11px] text-[#8f98a0]">업적 달성!</span>
+        <span className="block text-[11px] text-[#8f98a0]">
+          {r.label ?? "업적 달성!"}
+        </span>
         <span className="block truncate font-semibold text-white">
-          {r.name} {TIER[r.tier - 1]}
+          {r.name} {TIER[r.tier - 1] ?? ""}
         </span>
         <span className="block text-xs text-[#acb2b8]">
           {r.coins > 0 && `코인 +${r.coins}`}
-          {r.badge && ` · 뱃지 「${r.badge.name}」`}
+          {r.badge && `${r.coins > 0 ? " · " : ""}뱃지 「${r.badge.name}」`}
         </span>
       </span>
     </button>
